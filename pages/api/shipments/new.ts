@@ -6,8 +6,8 @@ import mongoose from "mongoose";
 import { dbConnect } from "@/lib/mongoose";
 import { Shipment, ShipmentStatus } from "@/lib/models/Shipment";
 import PackageModel from "@/lib/models/Package";
-import { Rate, IRate } from "@/lib/models/Rate";
-import { calculateShippingPrice } from "@/lib/pricing";
+import { courierKey, courierSlug, priceForCourier } from "@/lib/rateLookup";
+import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 
 
 type Address = {
@@ -51,6 +51,20 @@ type Body = Partial<{
   priceAED: number;
   customerEmail: string;
   currency: string;
+
+  // Pricing mode
+  pricingMode: "automatic" | "manual";
+  courierCostAED: number;
+  shippingPriceAED: number;
+  handlingFeeAED: number;
+  estimatedDelivery: string;
+
+  // Convert a shipping quote into this shipment
+  quoteRequestId: string;
+
+  // Payment: "online" = unpaid, pay by link/quote later; otherwise recorded manually as paid
+  paymentMethod: "online" | "stripe" | "ziina" | "bank_transfer" | "cash";
+  manualPaymentRef: string;
 }>;
 
 function generateTrackingNumber() {
@@ -106,25 +120,19 @@ async function findPackage(input: string) {
   }).lean() as any;
 }
 
+const money = (v: any): number | null => {
+  if (v === "" || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Number(n.toFixed(2)) : NaN;
+};
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const session: any = await getServerSession(req, res, authOptions as any);
+  const role = session?.user?.role;
 
-  const session: any = await getServerSession(
-  req,
-  res,
-  authOptions as any
-);
-
-const role = session?.user?.role;
-
-if (
-  !session?.user?.id ||
-  !["admin", "superadmin"].includes(role)
-) {
-  return res.status(401).json({
-    ok: false,
-    error: "Unauthorized",
-  });
-}
+  if (!session?.user?.id || !["admin", "superadmin"].includes(role)) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
+  }
 
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method Not Allowed" });
@@ -135,12 +143,10 @@ if (
   try {
     const body = req.body as Body;
     const { from, to } = body;
+    const adminEmail = String(session.user.email || "admin");
 
     if (!from || !to) {
-      return res.status(400).json({
-        ok: false,
-        error: "Both from and to addresses are required.",
-      });
+      return res.status(400).json({ ok: false, error: "Both from and to addresses are required." });
     }
 
     let weight: number | undefined;
@@ -148,12 +154,7 @@ if (
     let width: number | undefined;
     let height: number | undefined;
 
-    if (
-      body.parcel?.weight != null &&
-      body.parcel.length != null &&
-      body.parcel.width != null &&
-      body.parcel.height != null
-    ) {
+    if (body.parcel?.weight != null && body.parcel.length != null && body.parcel.width != null && body.parcel.height != null) {
       weight = Number(body.parcel.weight);
       length = Number(body.parcel.length);
       width = Number(body.parcel.width);
@@ -166,150 +167,188 @@ if (
     }
 
     if (!weight || !length || !width || !height) {
-      return res.status(400).json({
-        ok: false,
-        error: "Invalid parcel - weight, length, width, height are required.",
-      });
+      return res.status(400).json({ ok: false, error: "Invalid parcel - weight, length, width, height are required." });
     }
 
     const currency = (body.currency || "AED").toUpperCase();
     const status = (body.status as ShipmentStatus) || ("draft" as ShipmentStatus);
-
-    const requestedPackageIds = Array.from(
-  new Set(
-    (Array.isArray(body.packageIds) ? body.packageIds : [])
-      .filter(
-        (id): id is string =>
-          typeof id === "string" && isValidObjectId(id)
-      )
-  )
-);
-
-if (requestedPackageIds.length === 0) {
-  return res.status(400).json({
-    ok: false,
-    error: "At least one valid package is required.",
-  });
-}
-
-const linkedPackages = await PackageModel.find({
-  _id: { $in: requestedPackageIds },
-}).lean();
-
-if (linkedPackages.length !== requestedPackageIds.length) {
-  return res.status(400).json({
-    ok: false,
-    error: "One or more selected packages could not be found.",
-  });
-}
-
-const alreadyShippedPackage = linkedPackages.find(
-  (pkg: any) => pkg.shipmentId
-);
-
-if (alreadyShippedPackage) {
-  return res.status(409).json({
-    ok: false,
-    error: `Package ${
-      (alreadyShippedPackage as any).tracking || ""
-    } already belongs to a shipment.`,
-  });
-}
-
-const allowedStatuses = [
-  "Pending",
-  "Received",
-  "Processing",
-];
-
-const invalidStatusPackage = linkedPackages.find(
-  (pkg: any) => !allowedStatuses.includes(pkg.status)
-);
-
-if (invalidStatusPackage) {
-  return res.status(400).json({
-    ok: false,
-    error: `Package ${
-      (invalidStatusPackage as any).tracking || ""
-    } cannot be shipped because its status is ${
-      (invalidStatusPackage as any).status || "unknown"
-    }.`,
-  });
-}
-
-const packageUserIds = Array.from(
-  new Set(
-    linkedPackages
-      .map((pkg: any) => String(pkg.user || ""))
-      .filter(Boolean)
-  )
-);
-
-if (packageUserIds.length !== 1) {
-  return res.status(400).json({
-    ok: false,
-    error:
-      "Selected packages belong to different customers. Create separate shipments.",
-  });
-}
-
-const finalPackageIds = linkedPackages.map(
-  (pkg: any) => pkg._id
-);
-
-const firstPackage: any = linkedPackages[0];
-
-const finalUserId = firstPackage.user;
-
-const finalCustomerEmail =
-  firstPackage.userEmail ||
-  body.customerEmail ||
-  null;
-
-const finalSuiteId =
-  firstPackage.suiteId ||
-  null;
-
-// Always calculate weight from the selected packages
-const packageWeight = linkedPackages.reduce(
-  (total: number, pkg: any) =>
-    total + Number(pkg.weightKg || 0),
-  0
-);
-
-if (packageWeight <= 0) {
-  return res.status(400).json({
-    ok: false,
-    error:
-      "Selected packages must have a valid weight before creating a shipment.",
-  });
-}
-
-weight = Number(packageWeight.toFixed(2));
-
-    // ✅ AUTO PRICING
+    const pricingMode = body.pricingMode === "manual" ? "manual" : "automatic";
     const destinationCode = normalizeCountryCode(to.country);
-    const rate = (await Rate.findOne({
-      countryCode: destinationCode,
-      active: true,
-    }).lean()) as IRate | null;
+    to.country = destinationCode;
 
-    if (!rate) {
-  return res.status(400).json({
-    ok: false,
-    error: `No active shipping rate found for ${destinationCode}.`,
-  });
-}
+    /* ── Optional: converting a shipping quote ── */
+    let quote: any = null;
+    if (body.quoteRequestId) {
+      if (!isValidObjectId(body.quoteRequestId)) {
+        return res.status(400).json({ ok: false, error: "Invalid quote id." });
+      }
+      quote = await ShippingQuoteRequest.findById(body.quoteRequestId);
+      if (!quote) return res.status(404).json({ ok: false, error: "Quote not found." });
+      if (quote.shipmentId) {
+        return res.status(409).json({ ok: false, error: `Quote ${quote.quoteNo} is already linked to a shipment.` });
+      }
+      if (!["quoted", "accepted", "paid"].includes(quote.status) || !quote.offer) {
+        return res.status(400).json({ ok: false, error: `Quote ${quote.quoteNo} has no accepted price yet (status: ${quote.status}).` });
+      }
+    }
 
-    const pricingBreakdown = calculateShippingPrice({
-  weightKg: weight,
-  pricePerKg: rate.pricePerKg,
-  fuelPercent: rate.fuelPercent,
-  profitPercent: rate.profitPercent,
-  stripePercent: rate.stripePercent,
-});
+    /* ── Packages: required, except when converting a quote (packages are optional then) ── */
+    const requestedPackageIds = Array.from(
+      new Set(
+        (Array.isArray(body.packageIds) ? body.packageIds : []).filter(
+          (id): id is string => typeof id === "string" && isValidObjectId(id)
+        )
+      )
+    );
 
-const finalPriceAED = pricingBreakdown.total;
+    if (requestedPackageIds.length === 0 && !quote) {
+      return res.status(400).json({ ok: false, error: "At least one valid package is required." });
+    }
+
+    const linkedPackages: any[] = requestedPackageIds.length
+      ? await PackageModel.find({ _id: { $in: requestedPackageIds } }).lean()
+      : [];
+
+    if (linkedPackages.length !== requestedPackageIds.length) {
+      return res.status(400).json({ ok: false, error: "One or more selected packages could not be found." });
+    }
+
+    const alreadyShippedPackage = linkedPackages.find((pkg: any) => pkg.shipmentId);
+    if (alreadyShippedPackage) {
+      return res.status(409).json({
+        ok: false,
+        error: `Package ${alreadyShippedPackage.tracking || ""} already belongs to a shipment.`,
+      });
+    }
+
+    const allowedStatuses = ["Pending", "Received", "Processing"];
+    const invalidStatusPackage = linkedPackages.find((pkg: any) => !allowedStatuses.includes(pkg.status));
+    if (invalidStatusPackage) {
+      return res.status(400).json({
+        ok: false,
+        error: `Package ${invalidStatusPackage.tracking || ""} cannot be shipped because its status is ${invalidStatusPackage.status || "unknown"}.`,
+      });
+    }
+
+    const packageUserIds = Array.from(new Set(linkedPackages.map((pkg: any) => String(pkg.user || "")).filter(Boolean)));
+    if (linkedPackages.length && packageUserIds.length !== 1) {
+      return res.status(400).json({ ok: false, error: "Selected packages belong to different customers. Create separate shipments." });
+    }
+
+    const finalPackageIds = linkedPackages.map((pkg: any) => pkg._id);
+    const firstPackage: any = linkedPackages[0] || null;
+
+    if (quote && firstPackage && quote.userId && String(quote.userId) !== String(firstPackage.user)) {
+      return res.status(400).json({ ok: false, error: "Selected packages don't belong to the customer on this quote." });
+    }
+
+    const finalUserId = firstPackage?.user || quote?.userId || null;
+    const finalCustomerEmail = firstPackage?.userEmail || quote?.email || body.customerEmail || null;
+    const finalSuiteId = firstPackage?.suiteId || quote?.suiteId || null;
+
+    // Weight: from packages when linked (as before), otherwise from the form/quote.
+    if (linkedPackages.length) {
+      const packageWeight = linkedPackages.reduce((t: number, pkg: any) => t + Number(pkg.weightKg || 0), 0);
+      if (packageWeight <= 0) {
+        return res.status(400).json({ ok: false, error: "Selected packages must have a valid weight before creating a shipment." });
+      }
+      weight = Number(packageWeight.toFixed(2));
+    }
+
+    /* ── Pricing ── */
+    let courierCostAED: number | null = null;
+    let shippingPriceAED: number;
+    let handlingFeeAED = 0;
+    let finalPriceAED: number;
+    let pricingBreakdown: any = null;
+    let ratesSnapshot: any[] = [];
+    const estimatedDelivery = String(body.estimatedDelivery || "").trim() || null;
+
+    const handlingInput = money(body.handlingFeeAED);
+    if (Number.isNaN(handlingInput as number)) {
+      return res.status(400).json({ ok: false, error: "Handling fee must be 0 or more." });
+    }
+
+    if (pricingMode === "automatic") {
+      // Same calculation as before, but the rate must match BOTH the destination and the
+      // selected courier — a DHL shipment can never be priced with an Aramex rate.
+      if (!courierKey(body.carrier)) {
+        return res.status(400).json({ ok: false, error: "Choose a courier." });
+      }
+      const priced = await priceForCourier(destinationCode, String(body.carrier), weight);
+      if (!priced) {
+        return res.status(400).json({
+          ok: false,
+          code: "NO_AUTOMATIC_RATE",
+          error: `No active ${body.carrier} rate for ${destinationCode}. Use manual pricing, or add a ${body.carrier} rate in Admin → Pricing.`,
+        });
+      }
+      const rate = priced.rate;
+      pricingBreakdown = priced.breakdown;
+      courierCostAED = Number((pricingBreakdown.base + pricingBreakdown.fuel).toFixed(2));
+      shippingPriceAED = pricingBreakdown.total;
+      handlingFeeAED = handlingInput ?? 0;
+      finalPriceAED = Number((shippingPriceAED + handlingFeeAED).toFixed(2));
+      ratesSnapshot = [{
+        mode: "automatic",
+        carrier: rate.carrier,
+        country: rate.country,
+        countryCode: rate.countryCode,
+        pricePerKg: rate.pricePerKg,
+        fuelPercent: rate.fuelPercent,
+        profitPercent: rate.profitPercent,
+        stripePercent: rate.stripePercent,
+        breakdown: pricingBreakdown,
+        handlingFeeAED,
+      }];
+    } else {
+      if (!String(body.carrier || "").trim()) {
+        return res.status(400).json({ ok: false, error: "Choose a courier for manual pricing." });
+      }
+      const cost = money(body.courierCostAED);
+      const ship = money(body.shippingPriceAED);
+      if (Number.isNaN(cost as number)) return res.status(400).json({ ok: false, error: "Courier cost must be 0 or more." });
+      if (ship == null || Number.isNaN(ship) || ship <= 0) {
+        return res.status(400).json({ ok: false, error: "Enter the customer shipping price." });
+      }
+      courierCostAED = cost;
+      shippingPriceAED = ship;
+      handlingFeeAED = handlingInput ?? 0;
+      finalPriceAED = Number((shippingPriceAED + handlingFeeAED).toFixed(2));
+      ratesSnapshot = [{
+        mode: "manual",
+        countryCode: destinationCode,
+        carrier: body.carrier,
+        courierCostAED,
+        shippingPriceAED,
+        handlingFeeAED,
+        enteredBy: adminEmail,
+        at: new Date(),
+      }];
+    }
+
+    // A paid quote locks the customer total to what was actually charged.
+    if (quote?.status === "paid" && quote.totalAED != null && Math.abs(Number(quote.totalAED) - finalPriceAED) > 0.009) {
+      return res.status(400).json({
+        ok: false,
+        error: `Customer already paid AED ${Number(quote.totalAED).toFixed(2)} for quote ${quote.quoteNo}. Shipping + handling must add up to that amount.`,
+      });
+    }
+
+    /* ── Payment ── */
+    const quotePaid = quote?.status === "paid";
+    // "online" = not paid yet (Stripe payment link / quote checkout later).
+    // stripe | ziina | bank_transfer | cash = already received, recorded by admin.
+    const manualMethod = ["stripe", "ziina", "bank_transfer", "cash"].includes(String(body.paymentMethod))
+      ? (body.paymentMethod as "stripe" | "ziina" | "bank_transfer" | "cash")
+      : null;
+    const isPaid = quotePaid || !!manualMethod;
+    const paymentMethod = quotePaid ? "stripe" : manualMethod || "online";
+    const manualPaymentRef = manualMethod ? String(body.manualPaymentRef || "").trim().slice(0, 200) || null : null;
+
+    // Courier tracking number if the admin has one (AfterShip matches on trackingNumber + carrierSlug);
+    // otherwise a CBC placeholder, replaced later when the label is booked.
+    const courierTracking = String(body.trackingNumber || "").trim();
 
     const shipment = await Shipment.create({
       from,
@@ -317,19 +356,22 @@ const finalPriceAED = pricingBreakdown.total;
 
       speed: body.speed,
       carrier: body.carrier,
-      carrierSlug: body.carrierSlug || null,
+      carrierSlug: body.carrierSlug || courierSlug(body.carrier) || null,
       service: body.service,
 
-      trackingNumber: generateTrackingNumber(),
-      packageTrackingNumber:
-  linkedPackages
-    .map((pkg: any) => pkg.tracking)
-    .filter(Boolean)
-    .join(", ") || null,
+      trackingNumber: courierTracking || generateTrackingNumber(),
+      packageTrackingNumber: linkedPackages.map((pkg: any) => pkg.tracking).filter(Boolean).join(", ") || null,
       status,
 
       priceAED: finalPriceAED,
       currency,
+
+      pricingMode,
+      courierCostAED,
+      shippingPriceAED,
+      handlingFeeAED,
+      estimatedDelivery,
+      quoteRequestId: quote?._id || null,
 
       customerEmail: finalCustomerEmail,
       userEmail: finalCustomerEmail,
@@ -340,67 +382,71 @@ const finalPriceAED = pricingBreakdown.total;
       user: finalUserId,
       suiteId: finalSuiteId,
 
-      paymentStatus: "unpaid",
-      isPaid: false,
+      paymentStatus: isPaid ? "paid" : "unpaid",
+      isPaid,
+      paidAt: isPaid ? quote?.paidAt || new Date() : undefined,
+      paymentMethod,
+      manualPaymentRef,
 
       parcel: { weight, length, width, height },
       weightKg: weight,
 
-      ratesSnapshot: rate
-        ? [
-            {
-              country: rate.country,
-              countryCode: rate.countryCode,
-              pricePerKg: rate.pricePerKg,
-              fuelPercent: rate.fuelPercent,
-              profitPercent: rate.profitPercent,
-              stripePercent: rate.stripePercent,
-              breakdown: pricingBreakdown,
-            },
-          ]
-        : [],
+      ratesSnapshot,
 
       events: [],
-      activity: [],
+      activity: [
+        {
+          at: new Date(),
+          type: "created",
+          payload: {
+            by: adminEmail,
+            pricingMode,
+            quoteNo: quote?.quoteNo,
+            payment: quotePaid ? "paid_via_quote" : manualMethod ? `manual_${manualMethod}` : "pending_online",
+          },
+        },
+      ],
     });
 
-    await PackageModel.updateMany(
-  {
-    _id: { $in: finalPackageIds },
-    $or: [
-      { shipmentId: { $exists: false } },
-      { shipmentId: null },
-    ],
-  },
-  {
-    $set: {
-      shipmentId: shipment._id,
-      shipmentTracking: shipment.trackingNumber,
-      shipmentCarrier: shipment.carrier || null,
-      status: "Shipped",
-      lastNote: "Shipment created",
-      lastLocation: shipment.from?.city || "Dubai",
-      shippedAt: new Date(),
-    },
-  }
-);
+    if (finalPackageIds.length) {
+      await PackageModel.updateMany(
+        { _id: { $in: finalPackageIds }, $or: [{ shipmentId: { $exists: false } }, { shipmentId: null }] },
+        {
+          $set: {
+            shipmentId: shipment._id,
+            shipmentTracking: shipment.trackingNumber,
+            shipmentCarrier: shipment.carrier || null,
+            status: "Shipped",
+            lastNote: "Shipment created",
+            lastLocation: shipment.from?.city || "Dubai",
+            shippedAt: new Date(),
+          },
+        }
+      );
+    }
+
+    if (quote) {
+      quote.shipmentId = shipment._id;
+      quote.history.push({ at: new Date(), status: quote.status, by: adminEmail, note: `Converted to shipment ${shipment.trackingNumber}` });
+      await quote.save();
+    }
 
     return res.status(200).json({
       ok: true,
       id: shipment._id,
+      trackingNumber: shipment.trackingNumber,
       priceAED: finalPriceAED,
+      pricingMode,
       pricingBreakdown,
-      autoPriced: true,
+      autoPriced: pricingMode === "automatic",
       destinationCode,
+      isPaid,
       linkedPackageFound: finalPackageIds.length > 0,
       linkedPackageIds: finalPackageIds.map(String),
       packageCount: finalPackageIds.length,
     });
   } catch (err: any) {
     console.error("Error creating shipment", err);
-    return res.status(500).json({
-      ok: false,
-      error: err?.message ?? "Unknown error",
-    });
+    return res.status(500).json({ ok: false, error: err?.message ?? "Unknown error" });
   }
 }

@@ -55,12 +55,14 @@ function ClosingCTA() {
     }}>
       <div style={{ fontSize: 17, fontWeight: 800, color: C.navy, marginBottom: 8 }}>Want to know the shipping cost before buying?</div>
       <p style={{ fontSize: 13.5, color: C.muted, marginBottom: 18 }}>Get a real quote based on your package's actual weight and dimensions.</p>
-      <Link href="/#calculator" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 26px", borderRadius: 10, textDecoration: "none", display: "inline-block" }}>
-        Calculate Shipping →
+      <Link href="/request-quote" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 26px", borderRadius: 10, textDecoration: "none", display: "inline-block" }}>
+        Get a Shipping Quote →
       </Link>
     </div>
   );
 }
+
+export type GuideFAQ = { q: string; a: string };
 
 type Props = {
   title: string;
@@ -71,10 +73,59 @@ type Props = {
   metaDescription: string;
   slug: string;
   children: React.ReactNode;
+  /** Optional FAQ — rendered at the end of the article and emitted as FAQPage structured data. */
+  faqs?: GuideFAQ[];
+  /** ISO date (YYYY-MM-DD) for Article structured data. */
+  datePublished?: string;
+  dateModified?: string;
+  /** Extra search phrases, used only in structured data "keywords". */
+  keywords?: string[];
 };
 
-export default function GuideLayout({ title, category, categoryHref, dek, lastUpdated, metaDescription, slug, children }: Props) {
+export default function GuideLayout({ title, category, categoryHref, dek, lastUpdated, metaDescription, slug, children, faqs, datePublished, dateModified, keywords }: Props) {
   const [chatOpen, setChatOpen] = useState(false);
+  const url = `${SITE_URL}/guides/${slug}`;
+
+  // Structured data: Article + BreadcrumbList (+ FAQPage when FAQs are provided).
+  const jsonLd: any[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: title,
+      description: metaDescription,
+      mainEntityOfPage: url,
+      ...(datePublished ? { datePublished } : {}),
+      ...(dateModified || datePublished ? { dateModified: dateModified || datePublished } : {}),
+      ...(keywords?.length ? { keywords: keywords.join(", ") } : {}),
+      author: { "@type": "Organization", name: "Cross Border Cart", url: SITE_URL },
+      publisher: {
+        "@type": "Organization",
+        name: "Cross Border Cart",
+        logo: { "@type": "ImageObject", url: `${SITE_URL}/cross-border-cart-logo.png` },
+      },
+      image: `${SITE_URL}/og-cross-border-cart.png`,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Guides", item: `${SITE_URL}/guides` },
+        { "@type": "ListItem", position: 2, name: category, item: `${SITE_URL}${categoryHref}` },
+        { "@type": "ListItem", position: 3, name: title, item: url },
+      ],
+    },
+  ];
+  if (faqs?.length) {
+    jsonLd.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    });
+  }
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", overflowX: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
@@ -90,9 +141,13 @@ export default function GuideLayout({ title, category, categoryHref, dek, lastUp
         <meta property="og:title" content={title} />
         <meta property="og:description" content={metaDescription} />
         <meta property="og:url" content={`${SITE_URL}/guides/${slug}`} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+        <meta property="og:image" content={`${SITE_URL}/og-cross-border-cart.png`} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={metaDescription} />
+        {jsonLd.map((d, i) => (
+          <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(d) }} />
+        ))}
       </Head>
 
       <SiteHeader />
@@ -120,7 +175,20 @@ export default function GuideLayout({ title, category, categoryHref, dek, lastUp
 
         {/* ═══ ARTICLE BODY ═══ */}
         <div style={{ maxWidth: 700, margin: "0 auto", padding: "0 clamp(16px, 4vw, 40px) 60px" }}>
-          <div className="guide-prose">{children}</div>
+          <div className="guide-prose">
+            {children}
+            {!!faqs?.length && (
+              <section aria-labelledby="guide-faq">
+                <h2 id="guide-faq">Frequently asked questions</h2>
+                {faqs.map((f) => (
+                  <details key={f.q} className="guide-faq">
+                    <summary>{f.q}</summary>
+                    <p>{f.a}</p>
+                  </details>
+                ))}
+              </section>
+            )}
+          </div>
           <ClosingCTA />
         </div>
       </article>
@@ -137,6 +205,12 @@ export default function GuideLayout({ title, category, categoryHref, dek, lastUp
         .guide-prose li { font-size: 15px; color: ${C.ink}; line-height: 1.75; margin-bottom: 6px; }
         .guide-prose strong { color: ${C.navy}; }
         .guide-prose a.inline-link { color: ${C.goldDark}; font-weight: 700; text-decoration: none; border-bottom: 1px solid ${C.gold}88; }
+        .guide-prose .guide-faq { border: 1px solid ${C.line}; border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; background: #fff; }
+        .guide-prose .guide-faq summary { cursor: pointer; font-weight: 700; color: ${C.navy}; font-size: 15px; }
+        .guide-prose .guide-faq p { margin: 10px 0 2px; }
+        .guide-prose table { width: 100%; border-collapse: collapse; margin: 6px 0 18px; font-size: 14px; }
+        .guide-prose th, .guide-prose td { border: 1px solid ${C.line}; padding: 9px 11px; text-align: left; vertical-align: top; }
+        .guide-prose th { background: ${C.ivory}; color: ${C.navy}; font-weight: 700; }
         .guide-prose .callout { background: ${C.ivory}; border: 1px solid ${C.line}; border-left: 3px solid ${C.gold}; border-radius: 10px; padding: 16px 18px; margin: 18px 0; font-size: 14px; color: ${C.muted}; line-height: 1.7; }
       `}</style>
     </div>

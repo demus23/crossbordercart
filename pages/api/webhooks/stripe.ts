@@ -11,6 +11,7 @@ import { Shipment } from "@/lib/models/Shipment";
 import { sendEmail } from "@/lib/email/resend";
 import OrderConfirmationEmail from "@/emails/OrderConfirmation";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
+import { markQuotePaid } from "@/lib/quotePayments";
 
 export const config = {
   api: { bodyParser: false },
@@ -180,6 +181,14 @@ export default async function handler(
       case "checkout.session.async_payment_succeeded": {
         const cs = event.data.object as Stripe.Checkout.Session;
 
+        // Manual shipping quotes (pages/api/quotes/[id]/accept.ts) — separate flow.
+        if (cs.metadata?.purpose === "shipping_quote" && cs.metadata?.quoteRequestId) {
+          if (cs.payment_status === "paid") {
+            await markQuotePaid(cs.metadata.quoteRequestId, cs.id);
+          }
+          break;
+        }
+
         const invoiceNo = cs.metadata?.invoiceNo;
         const shipmentId = cs.metadata?.shipmentId;
 
@@ -231,6 +240,9 @@ export default async function handler(
 
       case "payment_intent.succeeded": {
         const pi = event.data.object as Stripe.PaymentIntent;
+
+        // Quote payments are handled on checkout.session.completed.
+        if (pi.metadata?.purpose === "shipping_quote") break;
 
         const invoiceNo = pi.metadata?.invoiceNo;
         const shipmentId = pi.metadata?.shipmentId;

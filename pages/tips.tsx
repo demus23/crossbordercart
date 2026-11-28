@@ -177,3 +177,4 @@ const TipsPage: NextPage = () => {
 };
 
 export default TipsPage;
+

@@ -410,8 +410,9 @@ export default function LandedCostCalculator() {
         <div className="lcc-eyebrow">CrossBorderCart · Trade Tools</div>
         <h2>What will it actually cost to land, wherever you are?</h2>
         <p>
-          A real breakdown of shipping, duty, VAT/GST and fees for destinations across Africa, the
-          GCC, South Asia, Europe and North America. Shipping is calculated using CBC&apos;s current
+          A real breakdown of shipping, duty, VAT/GST and fees for popular destinations in Africa, the
+          GCC, South Asia, Europe and North America. Shipping somewhere else?{" "}
+          <a href="/request-quote" style={{ fontWeight: 700 }}>Request a custom quote</a>. Shipping is calculated using CBC&apos;s current
           carrier pricing — duty and VAT are sourced from published customs rates. Final duty is
           always set by customs on arrival.
         </p>

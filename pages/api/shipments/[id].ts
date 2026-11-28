@@ -1,7 +1,10 @@
 // pages/api/shipments/[id].ts
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
+import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import dbConnect from "@/lib/db";
+import PackageModel from "@/lib/models/Package";
+import { courierSlug } from "@/lib/rateLookup";
 import { Shipment } from "@/lib/models/Shipment";
 import FxRate from "@/lib/models/FxRate";
 
@@ -24,10 +27,19 @@ const allowed = [
   "dims",
   "priceAED",
   "currency",
+  "estimatedDelivery",
+  "courierCostAED",
 ] as const;
 type Allowed = (typeof allowed)[number];
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // Admin only: this endpoint returns internal pricing (courier cost, rate snapshot)
+  // and can change price/payment/tracking. It was previously unauthenticated.
+  const session = (await getServerSession(req, res, authOptions as any)) as Sessionish;
+  if (!session?.user?.id || !["admin", "superadmin"].includes(String(session.user.role || ""))) {
+    return res.status(401).json({ ok: false, error: "Unauthorized" });
+  }
+
   await dbConnect();
 
   const { id } = req.query as { id: string };
@@ -37,6 +49,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const displayCurrency = String(req.query.currency || "AED").toUpperCase();
 
     const sh = await Shipment.findById(id)
+  .select("+courierCostAED +ratesSnapshot")
   .populate({
     path: "packageIds",
     select:
@@ -106,11 +119,6 @@ return res.json({
   }
 
   if (req.method === "PATCH") {
-    // Optional auth (kept minimal for TS)
-    const session = (await getServerSession(req, res, {} as any)) as Sessionish;
-    // You can enforce role here if needed:
-    // if (session?.user?.role !== "admin") return res.status(403).json({ ok:false, error:"Forbidden" });
-
     // Build a $set object only with allowed keys
     const body = (req.body ?? {}) as Record<string, unknown>;
     const $set: Partial<Record<Allowed, unknown>> = {};
@@ -129,26 +137,52 @@ if (!existing) {
   });
 }
 
-if (
-  body.status &&
-  body.status !== existing.status
-) {
- existing.activity = existing.activity ?? [];
 
-existing.activity.push({
-  at: new Date(),
-  type: "status_changed",
-  payload: {
-    from: existing.status,
-    to: body.status,
-  },
-});
 
-  existing.status = body.status as any;
-}
+    // Tracking added/changed after creation: fill the AfterShip slug, log it, sync packages.
+    const trackingChanged =
+      ("trackingNumber" in $set && String($set.trackingNumber || "").trim() !== String(existing.trackingNumber || "")) ||
+      ("carrier" in $set && String($set.carrier || "") !== String(existing.carrier || ""));
+    if ("trackingNumber" in $set) $set.trackingNumber = String($set.trackingNumber || "").trim() || existing.trackingNumber;
+    if (trackingChanged && !body.carrierSlug) {
+      $set.carrierSlug = courierSlug(String($set.carrier ?? existing.carrier ?? "")) || null;
+    }
 
-    const sh = await Shipment.findByIdAndUpdate(id, { $set }, { new: true }).lean();
+    const update: any = { $set };
+    const activity: any[] = [];
+    if (body.status && body.status !== existing.status) {
+      activity.push({ at: new Date(), type: "status_changed", payload: { from: existing.status, to: body.status } });
+    }
+    if (trackingChanged) {
+      activity.push({
+        at: new Date(),
+        type: "tracking",
+        payload: {
+          by: session.user?.id,
+          from: existing.trackingNumber,
+          to: $set.trackingNumber ?? existing.trackingNumber,
+          carrier: $set.carrier ?? existing.carrier,
+        },
+      });
+    }
+    if (activity.length) update.$push = { activity: { $each: activity } };
+
+    const sh = await Shipment.findByIdAndUpdate(id, update, { new: true })
+      .select("+courierCostAED")
+      .lean();
     if (!sh) return res.status(404).json({ ok: false, error: "Shipment not found" });
+
+    if (body.status === "delivered" && existing.status !== "delivered") {
+      const { sendTrustpilotInvite } = await import("@/lib/trustpilot");
+      await sendTrustpilotInvite({ userId: (sh as any).userId, trackingNumber: (sh as any).trackingNumber });
+    }
+
+    if (trackingChanged) {
+      await PackageModel.updateMany(
+        { shipmentId: (sh as any)._id },
+        { $set: { shipmentTracking: (sh as any).trackingNumber, shipmentCarrier: (sh as any).carrier || null } }
+      );
+    }
 
     return res.json({ ok: true, shipment: sh });
   }

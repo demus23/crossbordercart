@@ -217,7 +217,7 @@ export default function PricingPage() {
         <title>Pricing | Cross Border Cart</title>
         <meta
           name="description"
-          content="See how Cross Border Cart pricing works for personal shoppers, resellers, and business users shipping from UAE to Africa and beyond."
+          content="See how Cross Border Cart pricing works for personal shoppers, resellers, and business users shipping from the UAE to destinations worldwide."
         />
       </Head>
 
@@ -304,8 +304,8 @@ export default function PricingPage() {
                 <span style={priceNote}>with regular volume</span>
               </div>
               <p style={desc}>
-                For customers shipping more frequently to Africa and other
-                markets for family orders, sourcing, or small business resale.
+                For customers shipping regularly from the UAE — to Africa, Europe,
+                Asia and beyond — for family orders, sourcing, or small business resale.
               </p>
               <ul style={featuresList}>
                 <li style={li}>

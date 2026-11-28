@@ -22,6 +22,7 @@ const SIDEBAR_GROUPS = [
       { label: "Shipments (Admin Only)", icon: "bi-send", href: "/dashboard/shipments" },
       { label: "Packages", icon: "bi-box-seam", href: "/admin/packages" },
       { label: "Pricing", icon: "bi-box-seam", href: "/admin/pricing" },
+      { label: "Quote Requests", icon: "bi-globe2", href: "/admin/quotes" },
     ],
   },
   {

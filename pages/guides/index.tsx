@@ -108,8 +108,16 @@ const CATEGORIES: Category[] = [
         title:
           "Black Friday / White Friday / Yellow Friday UAE 2026",
         teaser:
-          "A shopper's guide to the UAE's biggest sale season.",
-        href: null,
+          "Sale dates, what to buy, and how to ship your deals abroad.",
+        href: "/guides/black-friday-white-friday-uae",
+        lastUpdated: "Nov 2026",
+      },
+      {
+        title: "Christmas Shopping in the UAE: Sending Gifts Abroad",
+        teaser:
+          "When to ship for 25 December and Orthodox Christmas on 7 January.",
+        href: "/guides/christmas-shopping-uae-ship-gifts-abroad",
+        lastUpdated: "Nov 2026",
       },
       {
         title: "UAE National Day Shopping Deals 2026",
@@ -173,6 +181,13 @@ const CATEGORIES: Category[] = [
           "The complete guide — process, real landed costs, and every country covered.",
         href: "/guides/uae-package-forwarding-to-africa",
         lastUpdated: "Sep 2026",
+      },
+      {
+        title: "Shipping to Eritrea from the UAE: Couriers, Customs & Restricted Items",
+        teaser:
+          "Send parcels and care packages to Asmara and across Eritrea.",
+        href: "/guides/ship-to-eritrea-from-uae",
+        lastUpdated: "Nov 2026",
       },
       {
         title: "How Package Forwarding from Dubai Works",
@@ -333,7 +348,7 @@ export default function GuidesPage() {
 
         <meta
           name="description"
-          content="Explore guides to shopping in the UAE, Dubai package forwarding, international shipping, package consolidation, UAE sales and shipping from Dubai to Africa."
+          content="Explore guides to shopping in the UAE, Dubai package forwarding, international shipping, package consolidation, UAE sales and international shipping from Dubai, including specialist routes to Africa."
         />
 
         <meta name="robots" content="index,follow" />
@@ -360,21 +375,8 @@ export default function GuidesPage() {
           content={`${SITE_URL}/guides`}
         />
 
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-        />
 
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
 
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
       </Head>
 
       <SiteHeader />

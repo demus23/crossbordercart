@@ -1,5 +1,7 @@
 // pages/guides/actual-vs-volumetric-weight.tsx
+
 import Link from "next/link";
+
 import GuideLayout, { MidCTA } from "@/components/GuideLayout";
 
 export default function Guide() {
@@ -9,49 +11,208 @@ export default function Guide() {
       category="Shipping Guides"
       categoryHref="/guides"
       title="Actual Weight vs Volumetric Weight: Why Your Shipping Price Can Change"
-      dek="Why a light but bulky box can cost more to ship than a small, heavy one — and how carriers actually calculate your shipping charge."
-      metaDescription="Understand the difference between actual weight and volumetric (dimensional) weight, and why it affects your international shipping cost."
+      dek="Learn the difference between actual and volumetric weight, how dimensional weight is calculated, and why a light but bulky package can cost more to ship."
+      metaDescription="Actual weight vs volumetric weight explained: learn the dimensional weight formula, how carriers calculate chargeable weight and how package size affects shipping cost."
     >
       <p>
-        If you've ever gotten a shipping quote that seemed higher than expected for a package that "isn't that heavy," volumetric weight is probably why. It's one of the most common sources of confusion in international shipping.
+        International shipping prices are not always based only on what your
+        package weighs on a scale. The size of the box can matter too.
       </p>
 
-      <h2>Actual weight</h2>
       <p>
-        This is exactly what it sounds like — the number you'd get by putting the package on a scale. Straightforward.
+        This is why a large, lightweight package can sometimes cost more to
+        ship than a smaller package that weighs more. The difference comes
+        down to <strong>actual weight</strong>,{" "}
+        <strong>volumetric weight</strong> and the weight used by the carrier
+        to calculate the shipping charge.
       </p>
 
-      <h2>Volumetric (dimensional) weight</h2>
+      <h2>What is actual weight?</h2>
+
       <p>
-        Volumetric weight is a calculated figure based on a package's length, width, and height, not what it actually weighs. Carriers use it because a large, lightweight box takes up cargo space that could otherwise carry something heavier — so they charge based on space as well as mass.
+        Actual weight is the physical weight of your packaged shipment when
+        placed on a scale. For example, if your parcel weighs 4 kg on the
+        scale, its actual weight is 4 kg.
       </p>
+
+      <h2>What is volumetric weight?</h2>
+
       <p>
-        The general formula carriers use is:
+        Volumetric weight, also called dimensional weight, is calculated from
+        the amount of space a package occupies rather than only its physical
+        weight.
       </p>
+
+      <p>
+        Carriers use this calculation because cargo space is limited. A large
+        box can take up significant space in an aircraft or delivery vehicle
+        even when the contents are relatively lightweight.
+      </p>
+
+      <h2>How is volumetric weight calculated?</h2>
+
+      <p>
+        A common dimensional-weight calculation uses the package's length,
+        width and height:
+      </p>
+
       <div className="callout">
-        Volumetric weight = (Length × Width × Height in cm) ÷ a carrier-specific divisor (commonly 5,000 or 6,000)
+        <strong>Volumetric weight (kg)</strong> = Length × Width × Height (cm)
+        ÷ dimensional divisor
       </div>
+
       <p>
-        The exact divisor varies by carrier and shipping method, which is one reason an accurate quote needs your package's real dimensions, not just an estimate.
+        The divisor is determined by the carrier and shipping service. Values
+        such as 5,000 or 6,000 are commonly used in international shipping,
+        but you should use the divisor applicable to the actual carrier and
+        service quoting your shipment.
       </p>
 
-      <h2>Which one gets charged?</h2>
+      <h2>Volumetric weight example</h2>
+
       <p>
-        Carriers compare actual weight and volumetric weight, and charge based on whichever is <strong>higher</strong>. A box of pillows might weigh very little on a scale but have a large volumetric weight — and get charged accordingly. A small box of dense items like phone accessories might weigh more than its volumetric calculation, and get charged on actual weight instead.
+        Imagine a package measuring <strong>50 × 40 × 30 cm</strong>.
+        Using a divisor of 5,000:
+      </p>
+
+      <div className="callout">
+        50 × 40 × 30 = 60,000 cm³
+        <br />
+        60,000 ÷ 5,000 = <strong>12 kg volumetric weight</strong>
+      </div>
+
+      <p>
+        If that package physically weighs only 6 kg, its volumetric weight in
+        this example is 12 kg. The carrier may therefore calculate the
+        shipping charge using 12 kg rather than the 6 kg scale weight.
       </p>
 
       <MidCTA />
 
-      <h2>What this means for your shopping</h2>
+      <h2>Actual weight vs volumetric weight: which one is charged?</h2>
+
+      <p>
+        For services that use dimensional pricing, carriers generally compare
+        the package's actual weight with its calculated volumetric weight.
+        The higher figure becomes the basis for the chargeable weight,
+        subject to the carrier's own pricing and rounding rules.
+      </p>
+
+      <p>
+        For example:
+      </p>
+
       <ul>
-        <li><strong>Bulky, lightweight items</strong> (large plastic toys, pillows, inflatable products) often cost more to ship than their weight alone suggests.</li>
-        <li><strong>Dense, compact items</strong> (electronics, books, cosmetics) are usually more shipping-efficient relative to their price.</li>
-        <li><strong>Original retail packaging</strong> can add unnecessary volume — this is one of the reasons consolidation and repacking can sometimes help.</li>
+        <li>
+          <strong>Actual weight: 6 kg</strong>
+        </li>
+        <li>
+          <strong>Volumetric weight: 12 kg</strong>
+        </li>
+        <li>
+          The shipment may therefore be priced using a{" "}
+          <strong>12 kg chargeable weight</strong>.
+        </li>
       </ul>
 
+      <h2>Why can a lightweight package be expensive to ship?</h2>
+
+      <p>
+        Bulky items can occupy a large amount of cargo space even when they
+        weigh very little. This can make products such as large toys, pillows
+        and other oversized lightweight goods more expensive to ship than
+        their scale weight might suggest.
+      </p>
+
+      <p>
+        Compact products generally use less cargo space relative to their
+        physical weight, although the final shipping price still depends on
+        the carrier, destination and service.
+      </p>
+
+      <h2>Does package consolidation reduce volumetric weight?</h2>
+
+      <p>
+        Package consolidation combines eligible orders before international
+        shipping. It can make several separate purchases easier to manage,
+        but it does <strong>not automatically guarantee a lower chargeable
+        weight or shipping price</strong>.
+      </p>
+
+      <p>
+        The final shipment still needs to be measured and weighed. Its actual
+        and volumetric weight can then be used when determining the applicable
+        shipping charge.
+      </p>
+
+      <p>
+        <Link className="inline-link" href="/consolidation">
+          Learn how package consolidation works →
+        </Link>
+      </p>
+
+      <h2>How to estimate shipping weight before ordering</h2>
+
+      <ol>
+        <li>
+          Find the approximate packaged dimensions of the item if available.
+        </li>
+
+        <li>
+          Estimate the packaged actual weight.
+        </li>
+
+        <li>
+          Calculate the volumetric weight using the divisor applicable to the
+          carrier or service.
+        </li>
+
+        <li>
+          Compare the actual and volumetric figures.
+        </li>
+
+        <li>
+          Remember that the warehouse's final measurements may differ from
+          retailer estimates.
+        </li>
+      </ol>
+
+      <h2>Why warehouse measurements matter</h2>
+
+      <p>
+        Product dimensions shown on a retailer's website may describe the
+        product itself rather than the final shipping box. Once a package
+        arrives at the forwarding warehouse, its actual packaged weight and
+        dimensions provide a better basis for calculating international
+        shipping.
+      </p>
+
       <div className="callout">
-        Want the real number instead of an estimate? <Link className="inline-link" href="/#calculator">Use CBC's shipping calculator →</Link> with your package's actual weight and dimensions for an accurate quote.
+        Want an estimate before shipping?{" "}
+        <Link className="inline-link" href="/#calculator">
+          Use CBC's shipping calculator →
+        </Link>{" "}
+        with your package weight and dimensions. Final charges can still
+        depend on warehouse measurements, carrier pricing and the selected
+        shipping service.
       </div>
+
+      <h2>Learn how package forwarding works</h2>
+
+      <p>
+        Weight is only one part of international package forwarding. You can
+        also learn how your UAE address, warehouse receiving, consolidation
+        and onward international shipping work together.
+      </p>
+
+      <p>
+        <Link
+          className="inline-link"
+          href="/guides/how-package-forwarding-works"
+        >
+          How package forwarding from Dubai works →
+        </Link>
+      </p>
     </GuideLayout>
   );
 }

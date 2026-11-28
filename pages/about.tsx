@@ -53,7 +53,7 @@ export default function AboutPage() {
     <>
       <SEO
         title="About Us | CBC (Cross Border Cart)"
-        description="Learn about CBC, how our package forwarding service works, and why we built it for shoppers across Africa."
+        description="Learn about CBC, the UAE-based shopping and shipping platform. Shop UAE stores, use your free UAE address and ship worldwide — with Africa as one of our specialist markets."
         path="/about"
       />
 
@@ -78,7 +78,7 @@ export default function AboutPage() {
                 CBC was built to make that process easier.
               </p>
               <ul style={{ listStyle: "none", padding: 0, margin: "0 0 26px", display: "flex", flexDirection: "column", gap: 9 }}>
-                {["Personal CBC Dubai address", "Package receiving and consolidation", "Delivery to Africa, with more destinations coming", "Real quotes and shipment tracking"].map((t) => (
+                {["Personal CBC Dubai address", "Package receiving and consolidation", "Worldwide shipping, with Africa as a specialist market", "Real quotes and shipment tracking"].map((t) => (
                   <li key={t} style={{ fontSize: 14, color: C.ink, display: "flex", alignItems: "center", gap: 9 }}>
                     <span style={{ color: C.goldDark, fontWeight: 900 }}>✓</span>{t}
                   </li>
@@ -175,7 +175,7 @@ export default function AboutPage() {
                 We're building a cross-border shopping and logistics platform where customers can manage packages, request consolidation, compare available shipping options, pay for shipments and follow their deliveries from one place.
               </p>
               <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.8 }}>
-                Our UAE hub gives us a strategic starting point between major global shopping markets and destinations across Africa, the Middle East and beyond. We're starting with a strong focus on Africa because this is where we understand many of the logistics challenges firsthand — but our long-term vision is broader.
+                Our UAE hub gives us a strategic starting point between major global shopping markets and destinations across Africa, the Middle East and beyond. We now ship from the UAE to destinations worldwide. Africa remains one of our specialist markets, because this is where we understand many of the logistics challenges firsthand.
               </p>
             </div>
             <div style={{ background: `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})`, borderRadius: 20, padding: 32, textAlign: "center" }}>

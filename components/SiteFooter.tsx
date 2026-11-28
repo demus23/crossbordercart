@@ -3,6 +3,7 @@ import React from "react";
 import Link from "next/link";
 import { FaWhatsapp, FaFacebook, FaInstagram, FaTiktok } from "react-icons/fa";
 import { trackClarityEvent } from "@/lib/clarity";
+import TrustpilotWidget from "@/components/TrustpilotWidget";
 
 const footerShell: React.CSSProperties = {
   marginTop: 80,
@@ -249,6 +250,8 @@ export default function SiteFooter() {
           Warehouse/Receiving Location: Dubai, UAE
         </div>
 
+        <TrustpilotWidget variant="microStar" theme="dark" style={{ margin: "18px 0 6px", maxWidth: 320 }} />
+
         <div style={footerBottom}>
           <div>
             © {new Date().getFullYear()} Cross Border Cart. All rights reserved.
@@ -256,7 +259,7 @@ export default function SiteFooter() {
 
           <div>
             Built with <span style={{ color: "#f97316" }}>❤️</span> in the UAE
-            &amp; Africa.
+            — shipping worldwide.
           </div>
         </div>
       </div>

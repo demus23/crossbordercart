@@ -3,7 +3,11 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
 import { Rate } from "@/lib/models/Rate";
+import { courierKey, ensureRateSchema } from "@/lib/rateLookup";
 
+// GET    — all rates
+// POST   — upsert one rate per (countryCode, carrier)
+// DELETE — ?id=<rateId>
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session: any = await getServerSession(req, res, authOptions as any);
 
@@ -12,9 +16,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   await dbConnect();
+  await ensureRateSchema();
 
   if (req.method === "GET") {
-    const rates = await Rate.find({}).sort({ country: 1 }).lean();
+    const rates = await Rate.find({}).sort({ country: 1, carrier: 1 }).lean();
     return res.status(200).json({ ok: true, rates });
   }
 
@@ -22,6 +27,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const {
       country,
       countryCode,
+      carrier,
       pricePerKg,
       fuelPercent = 10,
       profitPercent = 20,
@@ -29,19 +35,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       active = true,
     } = req.body || {};
 
-    if (!country || !countryCode || !pricePerKg) {
+    const key = courierKey(carrier);
+    if (!country || !countryCode || !pricePerKg || !key) {
       return res.status(400).json({
         ok: false,
-        error: "country, countryCode and pricePerKg are required",
+        error: "country, countryCode, courier and pricePerKg are required",
       });
     }
 
+    const code = String(countryCode).toUpperCase();
     const rate = await Rate.findOneAndUpdate(
-      { countryCode: String(countryCode).toUpperCase() },
+      { countryCode: code, carrier: key },
       {
         $set: {
           country,
-          countryCode: String(countryCode).toUpperCase(),
+          countryCode: code,
+          carrier: key,
           pricePerKg: Number(pricePerKg),
           fuelPercent: Number(fuelPercent),
           profitPercent: Number(profitPercent),
@@ -55,6 +64,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(201).json({ ok: true, rate });
   }
 
-  res.setHeader("Allow", "GET, POST");
+  if (req.method === "DELETE") {
+    const id = String(req.query.id || "");
+    if (!id) return res.status(400).json({ ok: false, error: "id is required" });
+    await Rate.deleteOne({ _id: id });
+    return res.status(200).json({ ok: true });
+  }
+
+  res.setHeader("Allow", "GET, POST, DELETE");
   return res.status(405).json({ ok: false, error: "Method not allowed" });
 }

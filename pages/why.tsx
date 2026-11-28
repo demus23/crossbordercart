@@ -192,10 +192,10 @@ export default function WhyPage() {
       <main style={main}>
         <div style={grid}>
           <div style={card}>
-            <h3 style={cardTitle}>🇦🇪 Optimised for UAE and Africa</h3>
+            <h3 style={cardTitle}>🇦🇪 UAE-based, shipping worldwide</h3>
             <p style={cardText}>
-              Our service is built around UAE sourcing and delivery into African
-              markets and other international destinations. That means better
+              Our service is built around UAE sourcing and international delivery,
+              with Africa as one of our specialist markets. That means better
               familiarity with routes, common shipping patterns, and the needs
               of customers buying across borders.
             </p>

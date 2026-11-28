@@ -79,7 +79,7 @@ Consolidation means we **combine two or more packages** into one bigger shipment
     slug: "common-address-mistakes",
     title: "Common address mistakes that delay deliveries",
     description:
-      "Avoid these simple but costly address mistakes when you ship from Dubai to Africa and beyond.",
+      "Avoid these simple but costly address mistakes when you ship from Dubai to anywhere in the world.",
     published: "Nov 2025",
     readTime: "6 min read",
     tags: ["Tips", "Support"],

@@ -12,12 +12,14 @@ export async function sendEmail({
   react,
   html,
   from,
+  bcc,
 }: {
   to: string;
   subject: string;
   react?: React.ReactElement;
   html?: string;
   from?: string;
+  bcc?: string | string[];
 }) {
   // Don’t crash production flows if email is not configured
   if (!resend) {
@@ -36,6 +38,7 @@ export async function sendEmail({
     subject,
     html: rendered,
     replyTo: "support@crossbordercart.com",
+    ...(bcc ? { bcc } : {}),
   });
 
   if (error) throw error;

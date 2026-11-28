@@ -5,6 +5,12 @@ import { useRouter } from "next/router";
 import { getSession } from "next-auth/react";
 import type { GetServerSideProps } from "next";
 import { Modal, Button, Form } from "react-bootstrap";
+import { countryName, countryOptions } from "@/lib/countries";
+
+// Couriers shared with Admin → Pricing so automatic rates match the selected courier.
+import { COURIERS, courierKey, courierName, courierSlug } from "@/lib/couriers";
+const COUNTRY_OPTIONS = [{ code: "AE", name: "United Arab Emirates" }, ...countryOptions()];
+const aed = (n: number) => `AED ${(Number.isFinite(n) ? n : 0).toFixed(2)}`;
 
 
 // ✅ Server-side protection
@@ -95,7 +101,6 @@ export default function DashboardShipmentsPage() {
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [packageId, setPackageId] = useState("");
   type WarehousePackage = {
   _id: string;
   tracking: string;
@@ -178,6 +183,29 @@ useEffect(() => {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerSelectionError, setCustomerSelectionError] =
   useState<string | null>(null);
+
+  // Pricing mode + manual pricing
+  const [pricingMode, setPricingMode] = useState<"automatic" | "manual">("automatic");
+  const [noAutoRate, setNoAutoRate] = useState(false);
+  // null = unknown yet; true/false = an automatic rate exists for (country, courier)
+  const [autoAvailable, setAutoAvailable] = useState<boolean | null>(null);
+  const [couriersWithRates, setCouriersWithRates] = useState<string[]>([]);
+  const [modeNotice, setModeNotice] = useState<string | null>(null);
+  const [handlingTouched, setHandlingTouched] = useState(false);
+  const [defaultHandling, setDefaultHandling] = useState(0);
+  const [pkgSearch, setPkgSearch] = useState("");
+  const [courierCost, setCourierCost] = useState("");
+  const [handlingFee, setHandlingFee] = useState("0");
+  const [manualShipPrice, setManualShipPrice] = useState("");
+  const [estimatedDelivery, setEstimatedDelivery] = useState("");
+
+  // Payment
+  const [paymentMethod, setPaymentMethod] = useState<"online" | "stripe" | "ziina" | "bank_transfer" | "cash">("online");
+  const [manualPaymentRef, setManualPaymentRef] = useState("");
+
+  // Quote being converted (?quote=<id>)
+  const [quote, setQuote] = useState<any>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
 
 
@@ -271,6 +299,16 @@ useEffect(() => {
         priceAED,
         currency,
         packageIds: selectedPackages,
+
+        pricingMode,
+        courierCostAED: courierCost === "" ? undefined : Number(courierCost),
+        handlingFeeAED: Number(handlingFee) || 0,
+        shippingPriceAED: pricingMode === "manual" ? Number(manualShipPrice) : undefined,
+        estimatedDelivery,
+        quoteRequestId: quote?._id || undefined,
+        customerEmail: selectedCustomerEmail || undefined,
+        paymentMethod: quote?.status === "paid" ? "online" : paymentMethod,
+        manualPaymentRef,
       };
 
       const res = await fetch("/api/shipments/new", {
@@ -285,7 +323,13 @@ useEffect(() => {
         throw new Error(data.error || "Failed to create shipment");
       }
 
-      setMessage(`Shipment created: ${data.id}`);
+      setMessage(
+        `Shipment created: ${data.trackingNumber || data.id} · ${aed(Number(data.priceAED))} · ${data.isPaid ? "paid" : "awaiting payment"}`
+      );
+      if (quote) {
+        setQuote(null);
+        router.replace("/dashboard/shipments", undefined, { shallow: true });
+      }
       loadShipments();
     } catch (err: any) {
       console.error(err);
@@ -417,47 +461,57 @@ useEffect(() => {
 }, [selectedPackages, availablePackages]);
 
 
+// Automatic rate lookup for the exact (country, courier) pair.
+// Runs in both modes so we always know whether an automatic rate exists.
+// No rate -> switch to manual automatically (never fall back to another courier's rate).
 useEffect(() => {
   const countryCode = toCountry.trim().toUpperCase();
+  const key = courierKey(carrier);
 
-  if (!countryCode || weight <= 0) {
+  if (!countryCode || !key || weight <= 0) {
+    setAutoAvailable(null);
     setPriceAED(0);
     setPricingBreakdown(null);
+    setPricingError(null);
     return;
   }
 
   const controller = new AbortController();
 
-  const calculatePrice = async () => {
+  const lookup = async () => {
     setPricingLoading(true);
     setPricingError(null);
-
     try {
-      const params = new URLSearchParams({
-        countryCode,
-        weightKg: String(weight),
-      });
-
-      const res = await fetch(
-        `/api/pricing/calculate?${params.toString()}`,
-        {
-          signal: controller.signal,
-        }
-      );
-
+      const params = new URLSearchParams({ countryCode, carrier: key, weightKg: String(weight) });
+      const res = await fetch(`/api/pricing/calculate?${params.toString()}`, { signal: controller.signal });
       const data = await res.json();
+      if (!res.ok || !data?.ok) throw new Error(data?.error || "Unable to calculate shipping price");
 
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || "Unable to calculate shipping price");
+      if (!data.available) {
+        setAutoAvailable(false);
+        setNoAutoRate(true);
+        setCouriersWithRates(data.couriersWithRates || []);
+        setPriceAED(0);
+        setPricingBreakdown(null);
+        setPricingMode((mode) => {
+          if (mode === "automatic") {
+            setModeNotice(
+              `No automatic ${courierName(key)} rate for ${countryName(countryCode)} — switched to manual pricing.`
+            );
+          }
+          return "manual";
+        });
+        return;
       }
 
-      const total = Number(data.breakdown?.total || 0);
-
-      setPriceAED(total);
+      setAutoAvailable(true);
+      setNoAutoRate(false);
+      setCouriersWithRates([]);
+      setPriceAED(Number(data.breakdown?.total || 0));
       setPricingBreakdown(data.breakdown);
     } catch (err: any) {
       if (err?.name === "AbortError") return;
-
+      setAutoAvailable(null);
       setPriceAED(0);
       setPricingBreakdown(null);
       setPricingError(err?.message || "Unable to calculate shipping price");
@@ -466,18 +520,127 @@ useEffect(() => {
     }
   };
 
-  const timer = setTimeout(calculatePrice, 300);
-
+  const timer = setTimeout(lookup, 300);
   return () => {
     clearTimeout(timer);
     controller.abort();
   };
-}, [weight, toCountry]);
+}, [weight, toCountry, carrier]);
+
+// Default handling fee (Admin → Pricing). Applied until the admin edits the field.
+useEffect(() => {
+  fetch("/api/admin/shipping-defaults")
+    .then((r) => r.json())
+    .then((d) => {
+      if (!d?.ok) return;
+      const v = Number(d.defaultHandlingFeeAED) || 0;
+      setDefaultHandling(v);
+      // Don't override a quote's handling fee (/dashboard/shipments?quote=…).
+      if (new URLSearchParams(window.location.search).get("quote")) return;
+      setHandlingFee((cur) => (cur === "" || cur === "0" ? String(v) : cur));
+    })
+    .catch(() => {});
+}, []);
+
+// ── Convert a quote: /dashboard/shipments?quote=<id> pre-fills everything ──
+useEffect(() => {
+  if (!router.isReady) return;
+  const id = typeof router.query.quote === "string" ? router.query.quote : "";
+  if (!id) return;
+
+  (async () => {
+    try {
+      const r = await fetch(`/api/admin/quotes/${id}`);
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || "Couldn't load quote");
+      const q = d.quote;
+      if (q.shipmentId) throw new Error(`Quote ${q.quoteNo} is already linked to a shipment.`);
+      if (!q.offer) throw new Error(`Quote ${q.quoteNo} hasn't been priced yet.`);
+
+      setQuote(q);
+      setPricingMode("manual");
+      setToName(q.name || "");
+      setSelectedCustomerEmail(q.email || "");
+      setSelectedSuiteId(q.suiteId || "");
+      setCustomerPhone(q.phone || "");
+      setToCity(q.destinationCity || "");
+      setToCountry(q.destinationCountry);
+      setToLine1("");
+      setWeight(Number(q.weightKg) || 0);
+      if (q.dims?.L) { setLength(q.dims.L); setWidth(q.dims.W); setHeight(q.dims.H); }
+
+      const match = COURIERS.find((c) => c.name.toLowerCase() === String(q.offer.courier).toLowerCase());
+      setCarrier(match?.name || q.offer.courier);
+      setCarrierSlug(match?.slug || courierSlug(q.offer.courier));
+      setHandlingTouched(true);
+      setService(q.offer.service || "Standard");
+      setManualShipPrice(String(q.offer.shippingPriceAED));
+      const insurance = q.insuranceSelected && q.offer.insuranceAvailable ? Number(q.offer.insuranceFeeAED || 0) : 0;
+      setHandlingFee(String(Number((Number(q.offer.handlingFeeAED || 0) + insurance).toFixed(2))));
+      setEstimatedDelivery(q.offer.estimatedDelivery || "");
+      setPaymentMethod("online");
+    } catch (e: any) {
+      setQuoteError(e?.message || "Couldn't load quote");
+    }
+  })();
+}, [router.isReady, router.query.quote]);
+
+// Customer search over unshipped warehouse packages, grouped by customer.
+const packageMatches = (() => {
+  const q = pkgSearch.trim().toLowerCase();
+  if (q.length < 2) return [] as { key: string; name: string; email: string; suiteId: string; packages: WarehousePackage[] }[];
+  const groups = new Map<string, { key: string; name: string; email: string; suiteId: string; packages: WarehousePackage[] }>();
+  for (const p of availablePackages) {
+    const hay = [p.customer?.name, p.customer?.email, p.userEmail, p.suiteId, p.customer?.suiteId, p.tracking]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (!hay.includes(q)) continue;
+    const key = p.customer?.id || p.userEmail || p._id;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        name: p.customer?.name || "",
+        email: p.customer?.email || p.userEmail || "",
+        suiteId: p.customer?.suiteId || p.suiteId || "",
+        packages: [],
+      });
+    }
+    groups.get(key)!.packages.push(p);
+  }
+  return Array.from(groups.values()).slice(0, 20);
+})();
+
+const handlingNum = Number(handlingFee) || 0;
+const courierCostNum = courierCost === "" ? null : Number(courierCost) || 0;
+const shippingLine = pricingMode === "manual" ? Number(manualShipPrice) || 0 : autoAvailable === true ? priceAED : 0;
+const customerPays = Number((shippingLine + handlingNum).toFixed(2));
+const estCourierCost =
+  pricingMode === "manual"
+    ? courierCostNum
+    : pricingBreakdown
+    ? Number((Number(pricingBreakdown.base || 0) + Number(pricingBreakdown.fuel || 0)).toFixed(2))
+    : null;
+const grossProfit = estCourierCost == null ? null : Number((customerPays - estCourierCost).toFixed(2));
+const quotePaidLocked = quote?.status === "paid";
+const quotePaidMismatch =
+  quotePaidLocked && quote?.totalAED != null && Math.abs(Number(quote.totalAED) - customerPays) > 0.009;
+const needsPackages = !quote;
+const canSubmit =
+  !creating &&
+  !customerSelectionError &&
+  (!needsPackages || selectedPackages.length > 0) &&
+  weight > 0 &&
+  customerPays > 0 &&
+  !quotePaidMismatch &&
+  (pricingMode === "manual"
+    ? Number(manualShipPrice) > 0 && !!carrier.trim()
+    : !pricingLoading && autoAvailable === true && priceAED > 0);
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "2rem 1rem" }}>
       <h1 style={{ fontSize: "1.8rem", marginBottom: "1rem" }}>
-        Dashboard – Shipments (Admin Only)
+        Shipments
       </h1>
 
 
@@ -628,6 +791,23 @@ useEffect(() => {
   </div>
 )}
 
+      {quoteError && <div className="alert alert-danger">{quoteError}</div>}
+      {quote && (
+        <div className="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            Converting quote <strong>{quote.quoteNo}</strong> for {quote.name} ({quote.email}) →{" "}
+            {countryName(quote.destinationCountry)}.{" "}
+            {quotePaidLocked
+              ? <>Customer paid <strong>{aed(Number(quote.totalAED))}</strong> online — payment will be recorded automatically.</>
+              : <>Status: {quote.status}. Not paid yet.</>}
+            {" "}Selecting warehouse packages is optional.
+          </div>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setQuote(null); router.replace("/dashboard/shipments", undefined, { shallow: true }); }}>
+            Cancel conversion
+          </button>
+        </div>
+      )}
+
       {/* CREATE SHIPMENT FORM */}
       <section
         style={{
@@ -638,7 +818,7 @@ useEffect(() => {
         }}
       >
         <h2 style={{ fontSize: "1.2rem", marginBottom: "0.75rem" }}>
-          Create Test Shipment
+          {quote ? `Create shipment from quote ${quote.quoteNo}` : "Create shipment"}
         </h2>
         <form
           onSubmit={handleCreateShipment}
@@ -682,7 +862,10 @@ useEffect(() => {
           </div>
           <div>
             <label>To Country</label>
-            <input value={toCountry} onChange={(e) => setToCountry(e.target.value)} required />
+            <select value={toCountry} onChange={(e) => setToCountry(e.target.value)} required>
+              {!COUNTRY_OPTIONS.some((c) => c.code === toCountry) && toCountry && <option value={toCountry}>{toCountry}</option>}
+              {COUNTRY_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+            </select>
           </div>
 
           {/* Parcel */}
@@ -710,13 +893,60 @@ useEffect(() => {
               onChange={(e) => setHeight(parseFloat(e.target.value))} required />
           </div>
 
-<div>
-  <label>Package ID (optional)</label>
+<div style={{ gridColumn: "1 / -1" }}>
+  <label>Warehouse packages — search by customer name, email, suite ID or package tracking</label>
   <input
-    value={packageId}
-    onChange={(e) => setPackageId(e.target.value)}
-    placeholder="Paste user package _id if shipment is for a package"
+    value={pkgSearch}
+    onChange={(e) => setPkgSearch(e.target.value)}
+    placeholder="e.g. Abebe, abebe@gmail.com, CBC-1042"
   />
+  {pkgSearch.trim().length >= 2 && (
+    <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, marginTop: 6, maxHeight: 260, overflowY: "auto" }}>
+      {packageMatches.length === 0 && <div className="small text-muted p-2">No unshipped packages match.</div>}
+      {packageMatches.map((group) => (
+        <div key={group.key} style={{ borderBottom: "1px solid #f1f5f9", padding: "6px 10px" }}>
+          <div className="d-flex justify-content-between align-items-center">
+            <div className="small">
+              <strong>{group.name || "Unknown customer"}</strong>{" "}
+              <span className="text-muted">{group.email}{group.suiteId ? ` · ${group.suiteId}` : ""}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0"
+              onClick={() => setSelectedPackages(group.packages.map((p) => p._id))}
+            >
+              Select all ({group.packages.length})
+            </button>
+          </div>
+          {group.packages.map((p) => {
+            const checked = selectedPackages.includes(p._id);
+            return (
+              <label key={p._id} className="d-flex align-items-center gap-2 small" style={{ cursor: "pointer", margin: "2px 0" }}>
+                <input
+                  type="checkbox"
+                  style={{ width: "auto" }}
+                  checked={checked}
+                  onChange={() =>
+                    setSelectedPackages((cur) => {
+                      if (checked) return cur.filter((x) => x !== p._id);
+                      // Selecting from a different customer starts a new selection.
+                      const sameCustomer = cur.every((x) => {
+                        const other = availablePackages.find((a) => a._id === x);
+                        return !other || (other.customer?.id || other.userEmail) === (p.customer?.id || p.userEmail);
+                      });
+                      return sameCustomer ? [...cur, p._id] : [p._id];
+                    })
+                  }
+                />
+                <span>{p.tracking || p._id}</span>
+                <span className="text-muted">· {p.courier || "—"} · {p.weightKg || 0} kg · {p.status}</span>
+              </label>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  )}
 </div>
 
           {/* Meta */}
@@ -725,50 +955,49 @@ useEffect(() => {
             <input value={speed} onChange={(e) => setSpeed(e.target.value)} required />
           </div>
           <div>
-            <label>Carrier</label>
-            <input value={carrier} onChange={(e) => setCarrier(e.target.value)} required />
+            <label>Courier</label>
+            <select
+              value={COURIERS.some((c) => c.name === carrier) ? carrier : "__other"}
+              onChange={(e) => {
+                const c = COURIERS.find((x) => x.name === e.target.value);
+                setCarrier(c ? c.name : "");
+                setCarrierSlug(c ? c.slug : "");
+              }}
+            >
+              {COURIERS.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              <option value="__other">Other…</option>
+            </select>
+            {!COURIERS.some((c) => c.name === carrier) && (
+              <input style={{ marginTop: 4 }} value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="Courier name" required />
+            )}
           </div>
           <div>
             <label>Service</label>
             <input value={service} onChange={(e) => setService(e.target.value)} required />
           </div>
           <div>
-  <label>Carrier Slug (for tracking)</label>
+  <label>Tracking slug (auto)</label>
   <input
     value={carrierSlug}
     onChange={(e) => setCarrierSlug(e.target.value)}
-    placeholder="aramex / dhl / fedex"
+    readOnly={COURIERS.some((c) => c.name === carrier)}
+    placeholder={COURIERS.some((c) => c.name === carrier) ? "No automatic tracking for this courier" : "aftership slug, e.g. smsa-express"}
   />
 </div>
 
 <div>
-  <label>Tracking Number</label>
+  <label>Courier tracking number</label>
   <input
     value={trackingNumber}
     onChange={(e) => setTrackingNumber(e.target.value)}
-    placeholder="Enter tracking number (optional for now)"
+    placeholder="Optional — can be added later on the shipment page"
   />
 </div>
 <div>
-  <label>Calculated Price (AED)</label>
-  <input
-    type="number"
-    value={Number.isFinite(priceAED) ? priceAED : ""}
-    readOnly
-  />
-
-  {pricingLoading && (
-    <div className="small text-muted mt-1">
-      Calculating price...
-    </div>
-  )}
-
-  {pricingError && (
-    <div className="small text-danger mt-1">
-      {pricingError}
-    </div>
-  )}
+  <label>Estimated delivery</label>
+  <input value={estimatedDelivery} onChange={(e) => setEstimatedDelivery(e.target.value)} placeholder="e.g. 3–5 business days" />
 </div>
+
           <div>
             <label>Currency</label>
             <input value={currency} onChange={(e) => setCurrency(e.target.value)} required />
@@ -776,61 +1005,130 @@ useEffect(() => {
                    
 
 
+          {/* ── Pricing method ── */}
+          <div style={{ gridColumn: "1 / -1", borderTop: "1px solid #e5e7eb", paddingTop: "0.9rem", marginTop: "0.25rem" }}>
+            <label>Pricing method</label>
+            <div className="btn-group" role="group" aria-label="Pricing method">
+              <button
+                type="button"
+                className={`btn btn-sm ${pricingMode === "automatic" ? "btn-dark" : "btn-outline-secondary"}`}
+                disabled={!!quote || autoAvailable === false}
+                title={autoAvailable === false ? `No ${carrier} rate for ${countryName(toCountry)}` : undefined}
+                onClick={() => { setPricingMode("automatic"); setModeNotice(null); }}
+              >
+                Automatic shipping rate
+              </button>
+              <button type="button" className={`btn btn-sm ${pricingMode === "manual" ? "btn-dark" : "btn-outline-secondary"}`} onClick={() => { setPricingMode("manual"); setModeNotice(null); }}>
+                Manual shipping rate
+              </button>
+            </div>
+            {modeNotice && <div className="small text-warning-emphasis mt-1">⚠ {modeNotice}</div>}
+            {autoAvailable === false && couriersWithRates.length > 0 && (
+              <div className="small text-muted mt-1">
+                Automatic rates exist for {countryName(toCountry)} with: {couriersWithRates.map((k) => courierName(k)).join(", ")}.
+              </div>
+            )}
+            {pricingMode === "manual" && autoAvailable === true && !quote && (
+              <div className="small text-muted mt-1">An automatic {carrier} rate exists for this destination — you can switch back.</div>
+            )}
+          </div>
+
+          {pricingMode === "automatic" ? (
+            <div>
+              <label>Automatic shipping price (AED)</label>
+              <input
+                value={
+                  pricingLoading
+                    ? "Calculating…"
+                    : autoAvailable === true && priceAED > 0
+                    ? priceAED.toFixed(2)
+                    : weight > 0
+                    ? "Rate unavailable"
+                    : "Enter weight"
+                }
+                readOnly
+                style={autoAvailable === false ? { color: "#b91c1c" } : undefined}
+              />
+              {pricingLoading && <div className="small text-muted mt-1">Calculating price...</div>}
+              {pricingError && <div className="small text-danger mt-1">{pricingError}</div>}
+            </div>
+          ) : (
+            <>
+              <div>
+                <label>Courier cost (AED) — internal</label>
+                <input type="number" min="0" step="0.01" value={courierCost} onChange={(e) => setCourierCost(e.target.value)} placeholder="What CBC pays the courier" />
+              </div>
+              <div>
+                <label>Customer shipping price (AED)</label>
+                <input type="number" min="0.01" step="0.01" value={manualShipPrice} onChange={(e) => setManualShipPrice(e.target.value)} required readOnly={quotePaidLocked} />
+              </div>
+            </>
+          )}
+          <div>
+            <label>CBC handling fee (AED)</label>
+            <input type="number" min="0" step="0.01" value={handlingFee} onChange={(e) => { setHandlingFee(e.target.value); setHandlingTouched(true); }} readOnly={quotePaidLocked} />
+            {!handlingTouched && !quote && <div className="small text-muted mt-1">Default: AED {defaultHandling.toFixed(2)} (Admin → Pricing)</div>}
+            {quote?.insuranceSelected && <div className="small text-muted mt-1">Includes the customer's selected insurance.</div>}
+          </div>
+
+          {/* ── Payment ── */}
+          <div>
+            <label>Customer payment</label>
+            {quotePaidLocked ? (
+              <input value={`Paid online (quote ${quote.quoteNo})`} readOnly />
+            ) : (
+              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as any)}>
+                <option value="online">Not paid yet — send Stripe payment link</option>
+                <option value="stripe">Paid — Stripe</option>
+                <option value="ziina">Paid — Ziina</option>
+                <option value="bank_transfer">Paid — bank transfer</option>
+                <option value="cash">Paid — cash</option>
+              </select>
+            )}
+          </div>
+          {paymentMethod !== "online" && !quotePaidLocked && (
+            <div>
+              <label>Payment reference</label>
+              <input value={manualPaymentRef} onChange={(e) => setManualPaymentRef(e.target.value)} placeholder={paymentMethod === "stripe" ? "Stripe payment ID (pi_…)" : paymentMethod === "ziina" ? "Ziina payment reference" : paymentMethod === "bank_transfer" ? "Transfer reference" : "Receipt number"} />
+            </div>
+          )}
+
+          {/* ── Internal financial summary ── */}
+          <div style={{ gridColumn: "1 / -1", padding: "1rem", border: "1px solid #d1d5db", borderRadius: 10, background: "#f9fafb" }}>
+            <strong>Internal financial summary</strong>
+            <div className="small text-muted mb-2">{pricingMode === "automatic" ? "Automatic rate" : "Manual rate"} · {carrier || "No courier"} · {countryName(toCountry) || toCountry}</div>
+            <div className="d-flex justify-content-between"><span>Courier cost{pricingMode === "automatic" ? " (est. base + fuel)" : ""}</span><span>{estCourierCost == null ? "—" : aed(estCourierCost)}</span></div>
+            <div className="d-flex justify-content-between"><span>Customer shipping price</span><span>{aed(shippingLine)}</span></div>
+            <div className="d-flex justify-content-between"><span>Handling fee</span><span>{aed(handlingNum)}</span></div>
+            <div className="d-flex justify-content-between mt-2 pt-2" style={{ borderTop: "1px dashed #d1d5db", fontWeight: 700 }}><span>Customer pays</span><span>{aed(customerPays)}</span></div>
+            <div className="d-flex justify-content-between" style={{ fontWeight: 700, color: grossProfit != null && grossProfit < 0 ? "#b91c1c" : "#166534" }}>
+              <span>Estimated gross profit</span><span>{grossProfit == null ? "Enter courier cost" : aed(grossProfit)}</span>
+            </div>
+            <div className="small text-muted mt-1">Before taxes, payment fees and other expenses.</div>
+            {quotePaidMismatch && (
+              <div className="small text-danger mt-2">Customer already paid {aed(Number(quote.totalAED))} — shipping + handling must match.</div>
+            )}
+          </div>
+
           <div style={{ marginTop: "0.75rem" }}>
-            {pricingBreakdown && (
-  <div
-    style={{
-      gridColumn: "1 / -1",
-      padding: "1rem",
-      border: "1px solid #d1d5db",
-      borderRadius: 10,
-      background: "#f9fafb",
-    }}
-  >
-    <strong>Price breakdown</strong>
-
-    <div>Base shipping: AED {Number(pricingBreakdown.base || 0).toFixed(2)}</div>
-    <div>Fuel charge: AED {Number(pricingBreakdown.fuel || 0).toFixed(2)}</div>
-    <div>Profit: AED {Number(pricingBreakdown.profit || 0).toFixed(2)}</div>
-    <div>Payment fee: AED {Number(pricingBreakdown.stripeFee || 0).toFixed(2)}</div>
-
-    <div style={{ marginTop: 8, fontWeight: 700 }}>
-      Total: AED {Number(pricingBreakdown.total || 0).toFixed(2)}
-    </div>
-  </div>
-)}
             <button
               type="submit"
-              disabled={
-  creating ||
-  pricingLoading ||
-  priceAED <= 0 ||
-  selectedPackages.length === 0 ||
-  Boolean(customerSelectionError)
-}
+              disabled={!canSubmit}
               style={{
                 padding: "0.5rem 1.2rem",
                 borderRadius: 999,
                 border: "none",
                 fontWeight: 600,
-                cursor:
-  creating ||
-  pricingLoading ||
-  priceAED <= 0 ||
-  selectedPackages.length === 0 ||
-  customerSelectionError
-    ? "not-allowed"
-    : "pointer",
-                background: creating ? "#9ca3af" : "#0f766e",
+                cursor: canSubmit ? "pointer" : "not-allowed",
+                background: canSubmit ? "#0f766e" : "#9ca3af",
                 color: "white",
               }}
             >
-              {creating
-  ? "Creating..."
-  : pricingLoading
-  ? "Calculating..."
-  : "Create Shipment"}
+              {creating ? "Creating..." : pricingMode === "automatic" && pricingLoading ? "Calculating..." : "Create shipment"}
             </button>
+            {needsPackages && selectedPackages.length === 0 && (
+              <div className="small text-muted mt-1">Select warehouse packages (Packages page → create shipment) or convert a quote.</div>
+            )}
           </div>
         </form>
       </section>
@@ -971,7 +1269,7 @@ useEffect(() => {
 
       <style jsx>{`
         label { display: block; font-size: 0.8rem; color: #4b5563; margin-bottom: 0.15rem; }
-        input { width: 100%; border-radius: 0.5rem; border: 1px solid #d1d5db; padding: 0.35rem 0.5rem; font-size: 0.9rem; }
+        input, select { width: 100%; border-radius: 0.5rem; border: 1px solid #d1d5db; padding: 0.35rem 0.5rem; font-size: 0.9rem; background: #fff; }
         th { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #e5e7eb; background: #f9fafb; font-weight: 600; white-space: nowrap; }
         td { border-bottom: 1px solid #f3f4f6; }
         tr:nth-child(even) td { background: #fafafa; }

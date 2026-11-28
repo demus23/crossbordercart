@@ -1,5 +1,7 @@
 // pages/guides/what-cant-be-shipped-from-uae.tsx
+
 import Link from "next/link";
+
 import GuideLayout, { MidCTA } from "@/components/GuideLayout";
 
 export default function Guide() {
@@ -9,41 +11,199 @@ export default function Guide() {
       category="Shipping Guides"
       categoryHref="/guides"
       title="What Can't Be Shipped Internationally from the UAE?"
-      dek="A plain-language overview of the categories that commonly face restrictions when shipping internationally — and why the exact rules depend on your destination."
-      metaDescription="A general guide to product categories commonly restricted when shipping internationally from the UAE, and why to check before you order."
+      dek="A practical guide to items that may be prohibited or restricted when shipping internationally from the UAE — including batteries, liquids, aerosols, medicines and other regulated products."
+      metaDescription="What can't be shipped internationally from the UAE? Learn about commonly prohibited or restricted items including batteries, liquids, aerosols, medicines and more."
     >
       <p>
-        Most everyday purchases ship internationally without any issue. But a handful of categories consistently run into restrictions — from airline safety rules, carrier policies, or the destination country's customs regulations. This guide covers the general picture.
+        Most everyday purchases can be shipped internationally from the UAE,
+        but some products are prohibited, restricted or require special
+        handling. The rules can depend on the product, carrier, shipping
+        method and destination country.
       </p>
 
-      <h2>Categories that commonly face restrictions</h2>
-      <ul>
-        <li><strong>Liquids and aerosols</strong> — often restricted or require special handling for air freight, particularly in large quantities</li>
-        <li><strong>Flammable or pressurized items</strong> — aerosol cans, certain cosmetics, and similar products can be affected</li>
-        <li><strong>Loose batteries</strong> — lithium batteries shipped on their own (not inside a device) face specific carrier restrictions</li>
-        <li><strong>Weapons and weapon-related items</strong> — heavily restricted or entirely prohibited by most carriers and countries</li>
-        <li><strong>Certain medications and supplements</strong> — import rules vary significantly by destination country</li>
-        <li><strong>Counterfeit or replica goods</strong> — prohibited by customs authorities essentially everywhere</li>
-        <li><strong>Perishable items</strong> — food products, especially anything requiring refrigeration, rarely ship well internationally</li>
-      </ul>
-
-      <h2>Why the answer isn't the same everywhere</h2>
       <p>
-        A product that ships without issue to one country might be restricted or require additional paperwork for another. Customs rules, import licensing requirements, and even carrier policies vary by destination — which is why a general list like this can't substitute for checking your specific item and destination before ordering.
+        If you're using a UAE package forwarding service, it's worth checking
+        these restrictions <strong>before you place an online order</strong>.
+        A retailer may be able to deliver an item locally in Dubai even when
+        that same item cannot be forwarded internationally.
+      </p>
+
+      <h2>Prohibited vs restricted items</h2>
+
+      <p>
+        A prohibited item generally cannot be accepted for the particular
+        international shipment. A restricted item may sometimes be shipped,
+        but only when certain carrier, packaging, documentation or destination
+        requirements are met.
+      </p>
+
+      <p>
+        Because these requirements vary, an item being available for purchase
+        in the UAE does not automatically mean it can be shipped to another
+        country.
+      </p>
+
+      <h2>Items commonly restricted when shipping from the UAE</h2>
+
+      <h3>Liquids, perfumes and aerosols</h3>
+
+      <p>
+        Perfumes, sprays, aerosols and some other liquids may be subject to
+        air-transport or carrier restrictions. Certain products may require
+        special handling, while others may not be accepted on a particular
+        service.
+      </p>
+
+      <h3>Lithium batteries and electronics</h3>
+
+      <p>
+        Lithium batteries are subject to transport rules, particularly when
+        batteries are shipped separately rather than installed in equipment.
+        The rules can also depend on the type and capacity of the battery and
+        the carrier being used.
+      </p>
+
+      <p>
+        If you're buying electronics, check whether the product contains a
+        lithium battery before ordering it for international forwarding.
+      </p>
+
+      <h3>Flammable or pressurized products</h3>
+
+      <p>
+        Products containing flammable substances or pressurized containers
+        can face additional transport restrictions. Some cosmetics, sprays,
+        paints and similar products can fall into this category.
+      </p>
+
+      <h3>Medicines and supplements</h3>
+
+      <p>
+        Medicines and some supplements can be subject to import controls in
+        the destination country. Depending on the product and destination,
+        documentation, approvals or quantity restrictions may apply.
+      </p>
+
+      <h3>Food and perishable products</h3>
+
+      <p>
+        Perishable foods and products requiring temperature-controlled
+        storage can be difficult or unsuitable for ordinary international
+        package forwarding. Destination-country food import rules may also
+        apply.
+      </p>
+
+      <h3>Weapons and weapon-related items</h3>
+
+      <p>
+        Weapons and many weapon-related products are heavily regulated and
+        may be prohibited by carriers or destination-country laws.
+      </p>
+
+      <h3>Counterfeit goods</h3>
+
+      <p>
+        Counterfeit or unauthorized replica goods can be detained or seized
+        by customs authorities and should not be purchased for international
+        forwarding.
       </p>
 
       <MidCTA />
 
-      <h2>How to avoid a problem before it happens</h2>
-      <ul>
-        <li><strong>If a product feels unusual, check first.</strong> Don't wait until it's already arrived at the warehouse to find out it can't be forwarded.</li>
-        <li><strong>Be specific when asking.</strong> "Can I ship supplements?" is harder to answer than "Can I ship this specific product to this specific country?"</li>
-        <li><strong>Declared value matters.</strong> Higher-value items may face closer customs scrutiny regardless of category.</li>
-      </ul>
+      <h2>Can I ship perfume from Dubai internationally?</h2>
+
+      <p>
+        Perfume often contains alcohol and can be treated as a regulated
+        product for air transport. Whether it can be shipped depends on the
+        carrier, service and destination.
+      </p>
+
+      <p>
+        Check before ordering perfume or other fragrance products if you plan
+        to forward them internationally from Dubai.
+      </p>
+
+      <h2>Can I ship a phone or laptop with a lithium battery?</h2>
+
+      <p>
+        Electronics containing lithium batteries may be accepted differently
+        from loose or spare batteries. Acceptance depends on the carrier,
+        battery specifications, packaging and destination.
+      </p>
+
+      <p>
+        Don't assume that because a phone, laptop or other electronic device
+        can be delivered within the UAE it can automatically be forwarded
+        internationally.
+      </p>
+
+      <h2>Why shipping restrictions vary by country</h2>
+
+      <p>
+        A product that can be shipped to one country may be restricted,
+        prohibited or require additional documentation in another.
+        Destination customs regulations, import controls and carrier policies
+        can all affect whether a shipment is accepted.
+      </p>
+
+      <p>
+        This is especially important when forwarding packages from Dubai to
+        different countries across Africa, because import requirements are
+        not identical across destinations.
+      </p>
+
+      <h2>How to check before you buy</h2>
+
+      <ol>
+        <li>
+          Identify the exact product you want to purchase.
+        </li>
+
+        <li>
+          Check whether it contains a battery, liquid, aerosol, flammable
+          material or another regulated component.
+        </li>
+
+        <li>
+          Confirm the country where you want the package delivered.
+        </li>
+
+        <li>
+          Check whether the available carrier can accept that product for
+          your destination.
+        </li>
+
+        <li>
+          Only place the order once you're comfortable that the item can be
+          forwarded.
+        </li>
+      </ol>
 
       <div className="callout">
-        This list covers common categories, not every possible restriction — rules can be specific to a product, carrier, or destination country, and they change over time. If you're unsure about a specific item, <Link className="inline-link" href="/guides#quote">ask before you order it</Link>.
+        Shipping restrictions can depend on the exact product, carrier and
+        destination and may change over time. If you're unsure about an item,
+        check before sending it to your CBC UAE address.{" "}
+        <Link className="inline-link" href="/guides#quote">
+          Ask CBC about your item →
+        </Link>
       </div>
+
+      <h2>Planning to ship from the UAE?</h2>
+
+      <p>
+        Once you've confirmed that your items are eligible for international
+        forwarding, you can learn how the full receiving and shipping process
+        works.
+      </p>
+
+      <p>
+        <Link
+          className="inline-link"
+          href="/guides/how-package-forwarding-works"
+        >
+          Learn how package forwarding from Dubai works →
+        </Link>
+      </p>
     </GuideLayout>
   );
 }

@@ -18,7 +18,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ ok: false, error: "Method Not Allowed" });
   }
 
-  const { shipmentId, isPaid } = req.body || {};
+  const { shipmentId, isPaid, paymentMethod, manualPaymentRef } = req.body || {};
+  const METHODS = ["stripe", "ziina", "bank_transfer", "cash", "other"];
   if (!shipmentId) {
     return res.status(400).json({ ok: false, error: "shipmentId required" });
   }
@@ -27,14 +28,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const paidFlag = Boolean(isPaid);
 
-  const update: any = { isPaid: paidFlag };
-  if (paidFlag) {
-    update.paidAt = new Date();
-  } else {
-    update.paidAt = null;
-  }
+  const method = METHODS.includes(String(paymentMethod)) ? String(paymentMethod) : "other";
+  const ref = String(manualPaymentRef || "").trim().slice(0, 200) || null;
 
-  const sh = await Shipment.findByIdAndUpdate(shipmentId, update, { new: true }).lean();
+  const $set: any = paidFlag
+    ? { isPaid: true, paymentStatus: "paid", paidAt: new Date(), paymentMethod: method, manualPaymentRef: ref }
+    : { isPaid: false, paymentStatus: "unpaid", paidAt: null, paymentMethod: "online", manualPaymentRef: null };
+
+  const sh = await Shipment.findByIdAndUpdate(
+    shipmentId,
+    {
+      $set,
+      $push: {
+        activity: {
+          at: new Date(),
+          type: "payment",
+          payload: { by: session.user.email || session.user.id, paid: paidFlag, method: paidFlag ? method : null, ref },
+        },
+      },
+    },
+    { new: true }
+  ).lean();
   if (!sh) {
     return res.status(404).json({ ok: false, error: "Shipment not found" });
   }

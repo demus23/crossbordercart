@@ -29,6 +29,7 @@ import {
   FiBell,
   FiChevronRight,
   FiFileText,
+  FiGlobe,
   FiHelpCircle,
   FiHome,
   FiLogOut,
@@ -917,11 +918,11 @@ Mamzar / Dubai, UAE
 </a>
 
               <a
-                href="/charges"
+                href="/dashboard/quotes"
                 className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
               >
-                <FiFileText />
-                <span className="d-none d-sm-inline">My Invoices</span>
+                <FiGlobe />
+                <span className="d-none d-sm-inline">Shipping Quotes</span>
               </a>
 
               <button

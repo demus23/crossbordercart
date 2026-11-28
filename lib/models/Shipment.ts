@@ -19,6 +19,10 @@ export type ShipmentPaymentStatus =
   | "paid"
   | "refunded";
 
+export type ShipmentPricingMode = "automatic" | "manual";
+// "online" = awaiting online payment; the rest = payment received via that channel.
+export type ShipmentPaymentMethod = "online" | "stripe" | "ziina" | "bank_transfer" | "cash" | "other";
+
 export interface IShipmentEvent {
   _id?: Types.ObjectId;
   code?: string;
@@ -62,6 +66,18 @@ export interface IShipment {
 
   checkoutUrl?: string | null;
   invoiceNo?: string | null;
+
+  // Pricing (all AED). priceAED stays the total the customer pays.
+  pricingMode?: ShipmentPricingMode;
+  courierCostAED?: number | null;      // what CBC pays the courier (internal)
+  shippingPriceAED?: number | null;    // customer-facing shipping line
+  handlingFeeAED?: number | null;      // CBC handling line
+  estimatedDelivery?: string | null;
+  quoteRequestId?: Types.ObjectId | null;
+
+  paymentMethod?: ShipmentPaymentMethod | null;
+  manualPaymentRef?: string | null;
+  trustpilotInvitedAt?: Date | null;
   paymentId?: Types.ObjectId | null;
 
   to: {
@@ -303,6 +319,32 @@ const ShipmentSchema = new Schema<IShipment>(
       default: null,
     },
 
+    pricingMode: {
+      type: String,
+      enum: ["automatic", "manual"],
+      default: "automatic",
+      index: true,
+    },
+    // INTERNAL — select:false so no query returns it unless it asks for "+courierCostAED".
+    courierCostAED: { type: Number, min: 0, default: null, select: false },
+    shippingPriceAED: { type: Number, min: 0, default: null },
+    handlingFeeAED: { type: Number, min: 0, default: null },
+    estimatedDelivery: { type: String, trim: true, default: null },
+    quoteRequestId: {
+      type: Schema.Types.ObjectId,
+      ref: "ShippingQuoteRequest",
+      default: null,
+      index: true,
+      sparse: true,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ["online", "stripe", "ziina", "bank_transfer", "cash", "other", null],
+      default: null,
+    },
+    manualPaymentRef: { type: String, trim: true, default: null },
+    trustpilotInvitedAt: { type: Date, default: null },
+
     to: {
       name: {
         type: String,
@@ -524,9 +566,11 @@ labelUrl: {
       default: [],
     },
 
+    // INTERNAL pricing snapshot (cost, fuel, margin) — hidden by default like courierCostAED.
     ratesSnapshot: {
       type: [Schema.Types.Mixed],
       default: [],
+      select: false,
     },
 
     activity: {
@@ -551,10 +595,6 @@ ShipmentSchema.index({
 
 ShipmentSchema.index({
   updatedAt: -1,
-});
-
-ShipmentSchema.index({
-  providerShipmentId: 1,
 });
 
 ShipmentSchema.index({

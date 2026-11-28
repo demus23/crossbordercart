@@ -1,4 +1,6 @@
-// pages/index.tsx — Cross Border Cart v8
+// pages/index.tsx — Cross Border Cart v9 (global repositioning: UAE to the world,
+// Africa kept as a specialist market; non-rated countries go to a custom quote)
+// v8 notes:
 // Adds 4 new sections and reorders the whole homepage:
 // Hero -> How It Works -> Calculator -> Recent Shipments (NEW) -> Consolidation (NEW)
 // -> Package Control (NEW) -> Categories -> Destinations -> What Can I Ship (NEW)
@@ -14,6 +16,7 @@ import SiteFooter from "@/components/SiteFooter";
 import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import LandedCostCalculator from "@/components/LandedCostCalculator";
+import TrustpilotWidget from "@/components/TrustpilotWidget";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://crossbordercart.com";
 
@@ -342,23 +345,47 @@ export default function HomePage() {
   return (
     <div style={{ background: C.bg, minHeight: "100vh", overflowX: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
       <Head>
-        <title>CBC – Shop Online & Ship to Africa from Dubai</title>
-        <meta name="description" content="Get your CBC UAE shopping address, shop from online stores that deliver to the UAE, consolidate eligible packages, and ship to supported destinations across Africa." />
-        <meta name="keywords" content="CBC, Cross Border Cart, UAE shipping address, Dubai to Africa, package forwarding, ship to Kenya, ship to Ethiopia, ship to Nigeria" />
-        <meta name="robots" content="index,follow" />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content="CBC – Shop Online. Ship to Africa." />
-        <meta property="og:description" content="Your CBC UAE address for online shopping, package consolidation and international delivery across supported African destinations." />
-        <meta property="og:image" content={`${SITE_URL}/og-cross-border-cart.png`} />
-        <meta property="og:url" content={SITE_URL} />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="CBC – Shop Online. Ship to Africa." />
-        <meta name="twitter:description" content="Your CBC UAE address for online shopping, package consolidation and international delivery across supported African destinations." />
-        <meta name="twitter:image" content={`${SITE_URL}/og-cross-border-cart.png`} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-      </Head>
+  <title>Shop the UAE, Ship Worldwide | Free UAE Shopping Address | Cross Border Cart</title>
+
+  <meta
+    name="description"
+    content="Get a free UAE shopping address, shop your favorite UAE stores and ship internationally from Dubai with Cross Border Cart. Instant rates for popular routes, custom quotes for everywhere else."
+  />
+
+  <meta name="robots" content="index, follow" />
+
+  <link rel="canonical" href="https://crossbordercart.com/" />
+
+  <meta
+    property="og:title"
+    content="Cross Border Cart | Shop the UAE. Delivered Worldwide."
+  />
+  <meta
+    property="og:description"
+    content="Get your free UAE shopping address, shop UAE stores and ship your packages internationally from Dubai."
+  />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://crossbordercart.com/" />
+  <meta
+    property="og:image"
+    content={`${SITE_URL}/og-cross-border-cart.png`}
+  />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta
+    name="twitter:title"
+    content="Cross Border Cart | Shop the UAE. Delivered Worldwide."
+  />
+  <meta
+    name="twitter:description"
+    content="Get your free UAE shopping address, shop UAE stores and ship your packages internationally from Dubai."
+  />
+  <meta
+    name="twitter:image"
+    content={`${SITE_URL}/og-cross-border-cart.png`}
+  />
+
+</Head>
 
       <SiteHeader />
 
@@ -366,30 +393,46 @@ export default function HomePage() {
       <section style={{ background: `linear-gradient(180deg, ${C.ivory} 0%, #fff 100%)`, padding: "clamp(40px, 6vw, 64px) clamp(16px, 4vw, 40px) 0" }}>
         <div className="hero-grid" style={{ maxWidth: 1160, margin: "0 auto", alignItems: "center" }}>
           <div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C.goldSoft, border: `1px solid ${C.gold}`, color: C.goldDark, fontSize: 12, fontWeight: 700, padding: "7px 15px", borderRadius: 99, marginBottom: 22 }}>
-              📦 CBC — Shop Online. We deliver to Africa, with more destinations coming.
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C.goldSoft, border: `1px solid ${C.gold}`, color: C.goldDark, fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", padding: "7px 15px", borderRadius: 99, marginBottom: 22 }}>
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: C.gold, display: "inline-block" }} />
+              UAE TO THE WORLD
             </span>
-            <h1 style={{ fontFamily: "'Fraunces', serif", fontSize: "clamp(2.3rem, 5.5vw, 3.7rem)", fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.01em", marginBottom: 20, color: C.navy }}>
-              Shop Online.<br />Ship to <span style={{ color: C.goldDark, fontStyle: "italic" }}>Africa.</span>
-            </h1>
-            <p style={{ fontSize: 17, color: C.muted, lineHeight: 1.7, maxWidth: 460, marginBottom: 30 }}>
-              Get your CBC UAE address, shop from online stores that deliver to the UAE, and let CBC handle the journey to your destination.
+            <h1
+  style={{
+    fontFamily: "'Fraunces', serif",
+    fontSize: "clamp(2.3rem, 5.5vw, 3.7rem)",
+    fontWeight: 600,
+    lineHeight: 1.1,
+    letterSpacing: "-0.01em",
+    marginBottom: 20,
+    color: C.navy,
+  }}
+>
+  Shop the UAE.<br />
+  Delivered <span style={{ color: C.goldDark, fontStyle: "italic" }}>
+    worldwide.
+  </span>
+</h1>
+            <p style={{ fontSize: 17, color: C.muted, lineHeight: 1.7, maxWidth: 480, marginBottom: 30 }}>
+              Shop from your favorite UAE stores, receive packages at your dedicated UAE address, and ship internationally with Cross Border Cart.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 28 }}>
               <Link href="/signup" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
-                📦 Get My UAE Address
+                Get your free UAE address
               </Link>
-              <Link href="/#calculator" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "15px 24px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                🧮 Calculate Shipping
+              <Link href="/request-quote" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "15px 24px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                Get a shipping quote
               </Link>
             </div>
             <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
-              {["Free UAE address", "Track every step", "WhatsApp support"].map((t) => (
+              {["UAE shopping address", "International shipping", "Multiple couriers"].map((t) => (
                 <span key={t} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: C.muted }}>
                   <span style={{ color: C.goldDark }}>✓</span>{t}
                 </span>
               ))}
             </div>
+            {/* Live Trustpilot rating — hidden until NEXT_PUBLIC_TRUSTPILOT_BUSINESS_UNIT_ID is set */}
+            <TrustpilotWidget variant="microCombo" style={{ marginTop: 18, maxWidth: 360 }} />
           </div>
 
           <div style={{
@@ -399,7 +442,7 @@ export default function HomePage() {
           }}>
             <img
               src="/images/hero-shopper.jpg"
-              alt="Shopper in Dubai with CBC packages ready to ship to Africa"
+              alt="Shopper in Dubai with CBC packages ready to ship worldwide"
               style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
             />
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(8,21,39,0.35) 0%, transparent 30%)" }} />
@@ -611,8 +654,12 @@ export default function HomePage() {
       {/* ═══ 8. WHERE WE DELIVER ═══ */}
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: C.ivory }}>
         <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
-          <Eyebrow>From UAE to Africa</Eyebrow>
-          <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 30 }}>Where We Deliver</h2>
+          <Eyebrow>Dubai to the World</Eyebrow>
+          <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 10 }}>Where We Deliver</h2>
+          <p style={{ fontSize: 14, color: C.muted, maxWidth: 560, margin: "0 auto 28px", lineHeight: 1.7 }}>
+            We ship to global destinations. Africa is one of our specialist markets — these routes have instant rates. For any other country, we'll send you a custom quote.
+          </p>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2px", color: C.goldDark, textTransform: "uppercase", marginBottom: 14 }}>Africa specialist routes</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
             {FEATURED_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} featured />)}
             {showAllCountries && MORE_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} />)}
@@ -623,9 +670,15 @@ export default function HomePage() {
           >
             {showAllCountries ? "Show fewer destinations ↑" : `View all destinations (+${MORE_COUNTRIES.length}) ↓`}
           </button>
-          <p style={{ fontSize: 13, color: C.muted, marginTop: 26 }}>
-            Expanding soon to the <strong style={{ color: C.navy }}>Middle East</strong> and <strong style={{ color: C.navy }}>South Asia</strong> — check back or ask us on WhatsApp for the latest.
-          </p>
+          <div style={{ marginTop: 30, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: "22px 24px", boxShadow: shadowSm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", maxWidth: 760, marginLeft: "auto", marginRight: "auto", textAlign: "left" }}>
+            <div style={{ flex: "1 1 300px" }}>
+              <div style={{ fontSize: 15.5, fontWeight: 800, color: C.navy, marginBottom: 4 }}>🌍 Shipping to Europe, Asia, the Americas or Australia?</div>
+              <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.6 }}>Tell us the destination and package size. We compare courier options and send you a quote — no payment until you approve it.</div>
+            </div>
+            <Link href="/request-quote" style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "12px 22px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap" }}>
+              Request a quote →
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -666,6 +719,7 @@ export default function HomePage() {
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: "#fff" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <ReviewsSection />
+          <TrustpilotWidget variant="reviewCollector" style={{ marginTop: 28 }} />
         </div>
       </section>
 
@@ -679,9 +733,12 @@ export default function HomePage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and getting your UAE address is free. You only pay when you actually ship a package." />
-            <FAQItem q="Which countries can I ship to?" a="We currently ship from the UAE to Ethiopia, Kenya, Nigeria, Uganda, Ghana and several other African destinations — see the full list above. We're expanding to the Middle East and South Asia soon." />
+            <FAQItem q="Which countries can I ship to?" a="We ship from the UAE to destinations worldwide. Popular routes such as Ethiopia, Kenya, Nigeria, Uganda and Ghana have instant rates. For other countries, we compare available couriers and send you a custom quote before you pay." />
             <FAQItem q="Can I see photos of my packages?" a="Yes. We photograph every parcel that arrives at our warehouse so you can check contents and condition before you choose to ship." />
-            <FAQItem q="Can I combine multiple orders?" a="Yes. Consolidating multiple packages into one shipment can reduce your overall shipping cost compared to sending them separately — get an exact quote for your packages above." />
+            <FAQItem
+  q="Can I combine multiple orders?"
+  a="Yes. Eligible packages can be consolidated into one shipment before international shipping. Consolidation can make multiple orders easier to manage, but final shipping cost depends on the combined package's weight, dimensions, destination and available carrier options."
+/>
             <FAQItem q="How long does shipping take?" a="Delivery time depends on your destination and the shipping option you choose. Use the calculator above for an estimate for your specific route, or ask us on WhatsApp." />
           </div>
         </div>

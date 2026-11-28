@@ -2,6 +2,17 @@
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { COURIERS, courierSlug } from "@/lib/couriers";
+
+const PAY_LABEL: Record<string, string> = {
+  online: "Awaiting online payment",
+  stripe: "Stripe",
+  ziina: "Ziina",
+  bank_transfer: "Bank transfer",
+  cash: "Cash",
+  other: "Other",
+};
+const aedFmt = (n: any) => `AED ${Number(n || 0).toFixed(2)}`;
 
 type ShipmentDetail = any;
 
@@ -401,6 +412,47 @@ const timeline = [
     }
   };
 
+  // ── Tracking added/edited after creation ──
+  const [trkCarrier, setTrkCarrier] = useState("");
+  const [trkNumber, setTrkNumber] = useState("");
+  const [trkSaving, setTrkSaving] = useState(false);
+  const [trkMsg, setTrkMsg] = useState<string | null>(null);
+
+  // ── Manual payment recording ──
+  const [payMethod, setPayMethod] = useState("bank_transfer");
+  const [payRef, setPayRef] = useState("");
+
+  useEffect(() => {
+    if (!shipment) return;
+    setTrkCarrier(shipment.carrier || "");
+    setTrkNumber(String(shipment.trackingNumber || "").startsWith("CBC-") ? "" : shipment.trackingNumber || "");
+  }, [shipment?._id]);
+
+  const saveTracking = async () => {
+    if (!shipment?._id) return;
+    setTrkSaving(true);
+    setTrkMsg(null);
+    try {
+      const res = await fetch(`/api/shipments/${shipment._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          carrier: trkCarrier,
+          carrierSlug: courierSlug(trkCarrier) || undefined,
+          trackingNumber: trkNumber.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || "Failed to save tracking");
+      setShipment((prev: any) => ({ ...prev, ...json.shipment, userId: prev?.userId, packageIds: prev?.packageIds }));
+      setTrkMsg("Tracking saved ✓");
+    } catch (e: any) {
+      setTrkMsg(e?.message || "Failed to save tracking");
+    } finally {
+      setTrkSaving(false);
+    }
+  };
+
   const handleMarkPaid = async () => {
     if (!shipment?._id) {
       alert("No shipment loaded");
@@ -411,7 +463,7 @@ const timeline = [
       const res = await fetch("/api/admin/shipments/mark-paid", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shipmentId: shipment._id, isPaid: true }),
+        body: JSON.stringify({ shipmentId: shipment._id, isPaid: true, paymentMethod: payMethod, manualPaymentRef: payRef }),
       });
 
       const json = await res.json();
@@ -551,26 +603,33 @@ const timeline = [
             )}
 
             {!isPaid && (
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-success ms-2"
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Mark this shipment as paid outside Stripe (cash, bank transfer, etc.)? This unlocks status updates including Delivered."
-                    )
-                  ) {
-                    handleMarkPaid();
-                  }
-                }}
-              >
-                Mark as Paid (Cash/Other)
-              </button>
+              <div className="d-flex flex-wrap gap-2 align-items-center mt-2">
+                <select className="form-select form-select-sm" style={{ width: "auto" }} value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                  <option value="stripe">Stripe</option>
+                  <option value="ziina">Ziina</option>
+                  <option value="bank_transfer">Bank transfer</option>
+                  <option value="cash">Cash</option>
+                </select>
+                <input className="form-control form-control-sm" style={{ width: 220 }} placeholder="Reference (optional)" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-success"
+                  onClick={() => {
+                    if (confirm(`Record payment of ${aedFmt(shipment.priceAED)} via ${PAY_LABEL[payMethod]}? This unlocks status updates including Delivered.`)) {
+                      handleMarkPaid();
+                    }
+                  }}
+                >
+                  Record payment
+                </button>
+              </div>
             )}
 
-            {isPaid && shipment?.paidAt && (
+            {isPaid && (
               <small className="text-muted d-block">
-                Paid at: {new Date(shipment.paidAt).toLocaleString()}
+                {shipment?.paymentMethod ? `Via ${PAY_LABEL[shipment.paymentMethod] || shipment.paymentMethod}` : "Paid"}
+                {shipment?.manualPaymentRef ? ` · Ref ${shipment.manualPaymentRef}` : ""}
+                {shipment?.paidAt ? ` · ${new Date(shipment.paidAt).toLocaleString()}` : ""}
               </small>
             )}
 
@@ -584,6 +643,57 @@ const timeline = [
           {statusEmailMessage && (
             <p className="mt-1 text-muted">{statusEmailMessage}</p>
           )}
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginTop: "1rem" }}>
+            <section style={{ borderRadius: 12, border: "1px solid #e5e7eb", padding: "1rem" }}>
+              <h2 style={{ fontSize: "1.05rem", marginBottom: "0.6rem" }}>Courier tracking</h2>
+              <label className="small text-muted">Courier</label>
+              <select
+                className="form-select form-select-sm mb-2"
+                value={COURIERS.some((c) => c.name === trkCarrier) ? trkCarrier : "__other"}
+                onChange={(e) => setTrkCarrier(e.target.value === "__other" ? "" : e.target.value)}
+              >
+                {COURIERS.map((c) => <option key={c.key} value={c.name}>{c.name}</option>)}
+                <option value="__other">Other…</option>
+              </select>
+              {!COURIERS.some((c) => c.name === trkCarrier) && (
+                <input className="form-control form-control-sm mb-2" placeholder="Courier name" value={trkCarrier} onChange={(e) => setTrkCarrier(e.target.value)} />
+              )}
+              <label className="small text-muted">Tracking number</label>
+              <input className="form-control form-control-sm mb-2" placeholder="Courier tracking number" value={trkNumber} onChange={(e) => setTrkNumber(e.target.value)} />
+              <div className="small text-muted mb-2">
+                Tracking slug: {courierSlug(trkCarrier) || "none (manual tracking updates)"}
+                {String(shipment.trackingNumber || "").startsWith("CBC-") && <> · current: {shipment.trackingNumber} (CBC placeholder)</>}
+              </div>
+              <button type="button" className="btn btn-sm btn-dark" disabled={trkSaving || !trkNumber.trim() || !trkCarrier.trim()} onClick={saveTracking}>
+                {trkSaving ? "Saving…" : "Save tracking"}
+              </button>
+              {trkMsg && <span className="small ms-2">{trkMsg}</span>}
+            </section>
+
+            <section style={{ borderRadius: 12, border: "1px solid #e5e7eb", padding: "1rem" }}>
+              <h2 style={{ fontSize: "1.05rem", marginBottom: "0.6rem" }}>
+                Pricing <span className="badge bg-light text-dark border ms-1">{shipment.pricingMode === "manual" ? "Manual rate" : "Automatic rate"}</span>
+                <span className="badge bg-secondary ms-1">Internal</span>
+              </h2>
+              {[
+                ["Courier cost", shipment.courierCostAED != null ? aedFmt(shipment.courierCostAED) : "—"],
+                ["Customer shipping price", aedFmt(shipment.shippingPriceAED ?? shipment.priceAED)],
+                ["Handling fee", aedFmt(shipment.handlingFeeAED)],
+                ["Customer pays", aedFmt(shipment.priceAED)],
+              ].map(([k, v]) => (
+                <div key={k} className="d-flex justify-content-between small py-1"><span className="text-muted">{k}</span><span>{v}</span></div>
+              ))}
+              <div className="d-flex justify-content-between small pt-2 mt-1 fw-bold" style={{ borderTop: "1px dashed #d1d5db" }}>
+                <span>Estimated gross profit</span>
+                <span>{shipment.courierCostAED != null ? aedFmt(Number(shipment.priceAED || 0) - Number(shipment.courierCostAED)) : "—"}</span>
+              </div>
+              {shipment.estimatedDelivery && <div className="small text-muted mt-2">Estimated delivery: {shipment.estimatedDelivery}</div>}
+              {shipment.quoteRequestId && (
+                <div className="small mt-2"><Link href="/admin/quotes">From a shipping quote</Link></div>
+              )}
+            </section>
+          </div>
 
           <div
             style={{

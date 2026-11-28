@@ -121,16 +121,13 @@ export default function ConsolidationPage() {
     <div style={{ background: C.bg, minHeight: "100vh", overflowX: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
       <Head>
         <title>How Consolidation Works – CBC (Cross Border Cart)</title>
-        <meta name="description" content="Learn how CBC package consolidation works: combine eligible purchases from different UAE stores into one shipment before it ships to Africa." />
+        <meta name="description" content="Learn how CBC package consolidation works: combine eligible purchases from different UAE stores into one shipment before it ships internationally." />
         <meta name="robots" content="index,follow" />
         <link rel="canonical" href={`${SITE_URL}/consolidation`} />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="How Consolidation Works – CBC" />
         <meta property="og:description" content="Combine eligible purchases from different UAE stores into one shipment with CBC." />
         <meta property="og:url" content={`${SITE_URL}/consolidation`} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
       </Head>
 
       <SiteHeader />

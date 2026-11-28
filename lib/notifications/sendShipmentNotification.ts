@@ -99,6 +99,12 @@ export async function sendShipmentNotification(
     context?: ShipmentNotificationContext;
   }
 ) {
+  // Delivered -> one-time thank-you email with Trustpilot review invitation (also for guests).
+  if (event === "delivered") {
+    const { sendTrustpilotInvite } = await import("@/lib/trustpilot");
+    await sendTrustpilotInvite({ userId: opts.userId, trackingNumber: opts.context?.trackingNumber });
+  }
+
   if (!opts.userId) {
     // Guest / unlinked shipment — nothing to notify.
     return;

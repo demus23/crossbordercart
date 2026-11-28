@@ -23,6 +23,63 @@ type TrackResponse = {
   error?: string;
 };
 
+// Public endpoint: anyone with a tracking number can call it, so it returns a whitelist only —
+// never customer name/email/phone/street address, suite ID, prices, internal costs or admin identities.
+function publicPlace(a: any) {
+  if (!a) return null;
+  return { city: a.city || null, country: a.country || null };
+}
+
+function publicShipment(s: any) {
+  if (!s) return null;
+  return {
+    _id: String(s._id),
+    trackingNumber: s.trackingNumber,
+    packageTrackingNumber: s.packageTrackingNumber || null,
+    status: s.status,
+    carrier: s.carrier || null,
+    carrierSlug: s.carrierSlug || null,
+    service: s.service || null,
+    speed: s.speed || null,
+    estimatedDelivery: s.estimatedDelivery || null,
+    weightKg: s.weightKg ?? null,
+    paymentStatus: s.paymentStatus || null,
+    isPaid: !!s.isPaid,
+    from: publicPlace(s.from),
+    to: publicPlace(s.to),
+    createdAt: s.createdAt,
+    updatedAt: s.updatedAt,
+    events: (Array.isArray(s.events) ? s.events : []).map((e: any) => ({
+      code: e.code || null,
+      status: e.status,
+      description: e.description || null,
+      location: e.location || null,
+      createdAt: e.createdAt,
+      time: e.time || e.createdAt,
+    })),
+    // Status changes only — activity payloads can contain admin emails and payment details.
+    activity: (Array.isArray(s.activity) ? s.activity : [])
+      .filter((a: any) => a?.type === "status_changed")
+      .map((a: any) => ({ at: a.at, type: a.type, payload: { from: a.payload?.from, to: a.payload?.to } })),
+  };
+}
+
+function publicPackage(p: any) {
+  if (!p) return null;
+  return {
+    _id: String(p._id),
+    tracking: p.tracking,
+    courier: p.courier || null,
+    status: p.status,
+    weightKg: p.weightKg ?? null,
+    lastLocation: p.lastLocation || null,
+    lastNote: p.lastNote || null,
+    shipmentTracking: p.shipmentTracking || null,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
+}
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<TrackResponse | { error: string }>
@@ -117,8 +174,8 @@ if (packageDoc && latest) {
   return res.status(200).json({
     ok: true,
     tracking: trackingNumber.toString(),
-    shipment: shipmentDoc,
-    package: packageDoc,
+    shipment: publicShipment(shipmentDoc),
+    package: publicPackage(packageDoc),
     events,
   });
 }

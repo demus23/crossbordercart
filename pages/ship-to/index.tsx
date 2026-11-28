@@ -24,10 +24,10 @@ const ShipToIndex: NextPage = () => {
   return (
     <>
       <Head>
-        <title>Shipping Destinations | UAE to Africa — CrossBorderCart</title>
+        <title>Africa Shipping Destinations from the UAE — CrossBorderCart</title>
         <meta
           name="description"
-          content="See all countries CrossBorderCart ships to from the UAE, with express and economy rates, delivery times and customs info for each destination."
+          content="Our specialist African routes from the UAE, with express and economy rates, delivery times and customs info for each country. Shipping elsewhere? Get a custom quote."
         />
         <link rel="canonical" href="https://crossbordercart.com/ship-to" />
       </Head>
@@ -35,7 +35,11 @@ const ShipToIndex: NextPage = () => {
       <main className="page">
         <section className="hero">
           <h1>Where do you want to ship to?</h1>
-          <p>Tracked, door-to-door delivery from the UAE to destinations across Africa.</p>
+          <p>Tracked, door-to-door delivery from the UAE across Africa — one of our specialist markets.</p>
+          <p style={{ fontSize: "0.95rem" }}>
+            Shipping to Europe, Asia, the Americas or elsewhere?{" "}
+            <a href="/request-quote" style={{ fontWeight: 700 }}>Get a shipping quote →</a>
+          </p>
         </section>
 
         {regionOrder
