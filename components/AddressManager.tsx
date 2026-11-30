@@ -1,5 +1,7 @@
 // components/AddressManager.tsx
 import React from "react";
+import { countries, popularCountries, countryCodeByName } from "@/utils/countries";
+import { citiesFor } from "@/lib/cities";
 
 type Address = {
   label: string;
@@ -260,7 +262,14 @@ export default function AddressManager({
                   className="w-full border rounded-lg p-2"
                   value={form.city || ""}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  list="address-city-options"
+                  placeholder={form.country ? "Type or pick a city" : "Choose a country first"}
                 />
+                <datalist id="address-city-options">
+                  {citiesFor(countryCodeByName(form.country)).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">
@@ -276,14 +285,29 @@ export default function AddressManager({
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Country</label>
-                <input
-                  className="w-full border rounded-lg p-2"
+                <select
+                  className="w-full border rounded-lg p-2 bg-white"
                   value={form.country || ""}
                   onChange={(e) =>
                     setForm({ ...form, country: e.target.value })
                   }
-                  placeholder="Country"
-                />
+                >
+                  <option value="">Select country…</option>
+                  {/* Keep an older free-text value selectable */}
+                  {form.country && !countryCodeByName(form.country) && (
+                    <option value={form.country}>{form.country}</option>
+                  )}
+                  <optgroup label="Popular">
+                    {popularCountries.map((c) => (
+                      <option key={`p-${c.code}`} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="All countries">
+                    {countries.map((c) => (
+                      <option key={c.code} value={c.name}>{c.name}</option>
+                    ))}
+                  </optgroup>
+                </select>
               </div>
             </div>
 

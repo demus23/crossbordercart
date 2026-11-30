@@ -9,6 +9,7 @@ import { useSession } from "next-auth/react";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { countryName, countryOptions, flagUrl } from "@/lib/countries";
+import { citiesFor } from "@/lib/cities";
 
 const C = {
   navy: "#0F2340", navyDeep: "#081527", gold: "#C9A227", goldDark: "#A8841A",
@@ -298,7 +299,8 @@ export default function RequestQuotePage() {
                 </div>
 
                 <div className="rq-grid-2" style={{ marginTop: 18 }}>
-                  <div><label style={label} htmlFor="rq-city">Destination city</label><input id="rq-city" value={city} onChange={(e) => setCity(e.target.value)} style={input} placeholder="e.g. Tokyo" /></div>
+                  <div><label style={label} htmlFor="rq-city">Destination city</label><input id="rq-city" value={city} onChange={(e) => setCity(e.target.value)} style={input} placeholder={citiesFor(country)[0] ? `e.g. ${citiesFor(country)[0]}` : "e.g. Tokyo"} list="rq-city-options" />
+                    <datalist id="rq-city-options">{citiesFor(country).map((c) => <option key={c} value={c} />)}</datalist></div>
                   <div><label style={label} htmlFor="rq-zip">Postal code <span style={{ fontWeight: 500, color: C.muted }}>(where applicable)</span></label><input id="rq-zip" value={postal} onChange={(e) => setPostal(e.target.value)} style={input} placeholder="e.g. 100-0001" /></div>
                   <div><label style={label} htmlFor="rq-c">What's inside?</label><input id="rq-c" value={contents} onChange={(e) => setContents(e.target.value)} style={input} placeholder="e.g. clothes, perfume, phone" /></div>
                   <div><label style={label} htmlFor="rq-v">Declared item value (AED) <span style={{ fontWeight: 500, color: C.muted }}>(recommended)</span></label><input id="rq-v" type="number" min="0" step="1" value={declared} onChange={(e) => setDeclared(e.target.value)} style={input} placeholder="e.g. 850" /></div>

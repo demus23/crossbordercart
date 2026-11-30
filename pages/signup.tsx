@@ -12,7 +12,8 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 
-import { countries } from "@/utils/countries";
+import { countries, popularCountries, countryCodeByName } from "@/utils/countries";
+import { citiesFor, dialCode } from "@/lib/cities";
 import { AnimatedLogo } from "@/components/AnimatedLogo";
 import WorldRoutesCanvas from "@/components/WorldRoutesCanvas";
 
@@ -132,15 +133,21 @@ export default function SignupPage() {
       | HTMLSelectElement
     >
   ) {
-    setForm(
-      (current) => ({
-        ...current,
+    const { name, value } = e.target;
 
-        [e.target.name]:
-          e.target
-            .value,
-      })
-    );
+    setForm((current) => {
+      const next = { ...current, [name]: value };
+
+      if (name === "country") {
+        // Prefill the phone dial code (e.g. +251) unless the user already typed a number.
+        const prevDial = dialCode(countryCodeByName(current.country));
+        const newDial = dialCode(countryCodeByName(value));
+        const phone = current.phone.trim();
+        if (newDial && (!phone || phone === prevDial)) next.phone = `${newDial} `;
+      }
+
+      return next;
+    });
 
     if (msg) {
       setMsg(null);
@@ -801,24 +808,21 @@ export default function SignupPage() {
                       country…
                     </option>
 
-                    {countries.map(
-                      (
-                        c
-                      ) => (
-                        <option
-                          key={
-                            c.code
-                          }
-                          value={
-                            c.name
-                          }
-                        >
-                          {
-                            c.name
-                          }
+                    <optgroup label="Popular">
+                      {popularCountries.map((c) => (
+                        <option key={`p-${c.code}`} value={c.name}>
+                          {c.name}
                         </option>
-                      )
-                    )}
+                      ))}
+                    </optgroup>
+
+                    <optgroup label="All countries">
+                      {countries.map((c) => (
+                        <option key={c.code} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                 </label>
               </div>
@@ -921,8 +925,20 @@ export default function SignupPage() {
                     onChange={
                       onChange
                     }
+                    list="signup-city-options"
+                    placeholder={
+                      form.country
+                        ? "Type or pick a city"
+                        : "Choose a country first"
+                    }
                     autoComplete="address-level2"
                   />
+                  {/* Suggestions only — any town can be typed. */}
+                  <datalist id="signup-city-options">
+                    {citiesFor(countryCodeByName(form.country)).map((city) => (
+                      <option key={city} value={city} />
+                    ))}
+                  </datalist>
                 </label>
               </div>
 
