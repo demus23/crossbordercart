@@ -431,8 +431,6 @@ export default function HomePage() {
                 </span>
               ))}
             </div>
-            {/* Live Trustpilot rating — hidden until NEXT_PUBLIC_TRUSTPILOT_BUSINESS_UNIT_ID is set */}
-            <TrustpilotWidget variant="microCombo" style={{ marginTop: 18, maxWidth: 360 }} />
           </div>
 
           <div style={{
@@ -719,6 +717,7 @@ export default function HomePage() {
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: "#fff" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <ReviewsSection />
+          {/* Free-plan TrustBox. Hidden until NEXT_PUBLIC_TRUSTPILOT_BUSINESS_UNIT_ID is set. */}
           <TrustpilotWidget variant="reviewCollector" style={{ marginTop: 28 }} />
         </div>
       </section>

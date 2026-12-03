@@ -1,7 +1,8 @@
 // components/TrustpilotWidget.tsx — Trustpilot TrustBox.
 // Renders nothing until NEXT_PUBLIC_TRUSTPILOT_BUSINESS_UNIT_ID is set, so the site never
-// shows placeholder stars. Template IDs are Trustpilot's free TrustBoxes; if Trustpilot gives
-// you a different snippet (Business → Integrations → TrustBox), copy its data-template-id here.
+// shows placeholder stars. On the FREE plan only "reviewCollector" displays; microCombo and
+// microStar need Trustpilot Plus (switch the variants in index.tsx / SiteFooter.tsx if you upgrade).
+// If Trustpilot's snippet shows a different data-template-id, update it here.
 import Script from "next/script";
 import { useEffect, useRef } from "react";
 

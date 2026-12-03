@@ -250,7 +250,7 @@ export default function SiteFooter() {
           Warehouse/Receiving Location: Dubai, UAE
         </div>
 
-        <TrustpilotWidget variant="microStar" theme="dark" style={{ margin: "18px 0 6px", maxWidth: 320 }} />
+        <TrustpilotWidget variant="reviewCollector" theme="dark" style={{ margin: "18px 0 6px", maxWidth: 320 }} />
 
         <div style={footerBottom}>
           <div>
