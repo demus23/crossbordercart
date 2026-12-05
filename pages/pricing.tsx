@@ -213,25 +213,93 @@ const noteText: React.CSSProperties = {
 export default function PricingPage() {
   return (
     <div style={pageShell}>
-      <Head>
-        <title>Pricing | Cross Border Cart</title>
-        <meta
-          name="description"
-          content="See how Cross Border Cart pricing works for personal shoppers, resellers, and business users shipping from the UAE to destinations worldwide."
-        />
-      </Head>
+     <Head>
+  <title>
+    International Shipping Rates from Dubai | Cross Border Cart
+  </title>
+
+  <meta
+    name="description"
+    content="Estimate international shipping costs from Dubai to Africa and other supported destinations. Free UAE forwarding address, parcel consolidation and flexible shipping options."
+  />
+
+  <meta name="robots" content="index, follow" />
+
+  <link
+    rel="canonical"
+    href="https://crossbordercart.com/pricing"
+  />
+
+  <meta
+    property="og:title"
+    content="International Shipping Rates from Dubai | CBC"
+  />
+
+  <meta
+    property="og:description"
+    content="Understand UAE package forwarding costs, estimate shipping charges and request a personalized international shipping quote."
+  />
+
+  <meta
+    property="og:url"
+    content="https://crossbordercart.com/pricing"
+  />
+
+  <meta property="og:type" content="website" />
+</Head>
 
       <SiteHeader />
 
       <section style={heroSection}>
-        <div style={badgeStyle}>Simple pricing</div>
-        <h1 style={heading}>Pricing made for real shipments</h1>
-        <p style={subheading}>
-          Start with simple, transparent pricing. There is no sign-up fee and no
-          long-term contract. You mainly pay when you ship, based on your parcel
-          details, destination, service level, and any optional extras you select.
-        </p>
-      </section>
+  <div style={badgeStyle}>
+    Transparent Shipping Costs
+  </div>
+
+  <h1 style={heading}>
+    International Shipping Rates from Dubai
+  </h1>
+
+  <p style={subheading}>
+    Find out how much it costs to ship packages from the UAE
+    to Africa and other supported international destinations.
+    Get a free UAE forwarding address with no sign-up fee
+    or long-term contract. Shipping charges depend on your
+    package weight, dimensions, destination and selected service.
+  </p>
+
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "center",
+      flexWrap: "wrap",
+      gap: 12,
+      marginBottom: 24,
+    }}
+  >
+    <Link
+      href="/shipping-calculator"
+      style={{
+        ...button,
+        background: "#0f172a",
+        color: "#ffffff",
+      }}
+    >
+      Calculate Shipping Cost
+    </Link>
+
+    <Link
+      href="/request-quote"
+      style={{
+        ...button,
+        background: "#ffffff",
+        color: "#0f172a",
+        border: "1px solid #d1d5db",
+      }}
+    >
+      Request a Shipping Quote
+    </Link>
+  </div>
+</section>
 
       <main style={mainStyle}>
         <div style={pricingIntro}>
@@ -245,6 +313,55 @@ export default function PricingPage() {
             confirming shipment.
           </p>
         </div>
+
+        <section style={pricingIntro}>
+  <h2 style={introTitle}>
+    How Much Does International Shipping from Dubai Cost?
+  </h2>
+
+  <p style={introText}>
+    International shipping costs from Dubai vary depending on
+    the destination, package size, actual weight, volumetric
+    weight and available carrier services.
+  </p>
+
+  <h3 style={{ ...noteTitle, marginTop: 20 }}>
+    What determines your shipping cost?
+  </h3>
+
+  <ul style={{ ...introText, paddingLeft: 20 }}>
+    <li>Destination country and delivery location.</li>
+    <li>Actual package weight.</li>
+    <li>Package dimensions and volumetric weight.</li>
+    <li>Available carriers and shipping speed.</li>
+    <li>Handling and optional service charges.</li>
+    <li>Applicable customs duties and import taxes.</li>
+  </ul>
+
+  <p style={{ ...introText, marginTop: 16 }}>
+    A lightweight but bulky package may cost more to ship
+    than a smaller, heavier package because carriers may
+    calculate charges using volumetric weight.
+  </p>
+
+  <p style={{ marginTop: 12 }}>
+    <Link href="/guides/actual-vs-volumetric-weight">
+      Learn how actual and volumetric weight affect shipping costs →
+    </Link>
+  </p>
+
+  <Link
+    href="/shipping-calculator"
+    style={{
+      ...button,
+      display: "inline-block",
+      background: "#0f766e",
+      color: "#ffffff",
+    }}
+  >
+    Estimate My Shipping Cost
+  </Link>
+</section>
 
         <section>
           <div style={grid}>
@@ -389,20 +506,64 @@ export default function PricingPage() {
           </ul>
         </section>
 
+        <section style={noteBox}>
+  <h2 style={introTitle}>
+    Shipping Cost Frequently Asked Questions
+  </h2>
+
+  {[
+    {
+      q: "How much does it cost to ship from Dubai to Africa?",
+      a: "Shipping costs depend on the destination country, package weight, dimensions and available carrier services. Use the CBC shipping calculator for an estimate.",
+    },
+    {
+      q: "Is a UAE forwarding address free?",
+      a: "Yes. You can create a free Cross Border Cart account and receive a personal UAE forwarding address. Shipment and applicable service charges are separate.",
+    },
+    {
+      q: "Does CBC charge a monthly membership fee?",
+      a: "There is no monthly membership fee for a standard personal account. You mainly pay when arranging a shipment and selecting applicable services.",
+    },
+    {
+      q: "Why is my shipping cost higher than expected?",
+      a: "Carriers may use volumetric weight when a package occupies more cargo space relative to its physical weight. Final warehouse measurements can also differ from initial estimates.",
+    },
+    {
+      q: "Can consolidation reduce my shipping costs?",
+      a: "Consolidation combines eligible packages into one shipment. Potential savings depend on the final package dimensions, weight, carrier and destination.",
+    },
+    {
+      q: "Are customs duties included in shipping prices?",
+      a: "Customs duties and import taxes may be charged separately depending on the destination country and selected shipping service. Confirm the applicable charges before shipping.",
+    },
+    {
+      q: "Does CBC offer rates for resellers and businesses?",
+      a: "Customers with regular or larger shipment volumes can contact CBC to discuss available shipping options and potential volume-based pricing.",
+    },
+  ].map(({ q, a }) => (
+    <div
+      key={q}
+      style={{
+        padding: "16px 0",
+        borderBottom: "1px solid #e5e7eb",
+      }}
+    >
+      <h3 style={noteTitle}>{q}</h3>
+      <p style={noteText}>{a}</p>
+    </div>
+  ))}
+</section>
+
         <div style={noteBox}>
           <h3 style={noteTitle}>Important pricing note</h3>
           <p style={noteText}>
-            Actual shipping costs may vary by carrier, route, parcel size,
-            volumetric weight, destination-country fees, customs handling, and
-            service level selected. Pricing examples on this page are for
-            general guidance only and do not replace the final shipment quote
-            shown during booking or confirmation.
+            Shipping estimates are for general guidance only and do not
+replace the final shipment quote shown during booking or
+confirmation.
           </p>
         </div>
       </main>
-Cross Border Cart is a parcel forwarding service. 
-Customers purchase products from third-party stores and ship them to their personal Cross Border Cart UAE address. 
-We then forward those parcels internationally on the customer's behalf.
+
       <SiteFooter />
     </div>
   );
