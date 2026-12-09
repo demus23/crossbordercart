@@ -412,7 +412,7 @@ export default function LandedCostCalculator() {
         <p>
           A real breakdown of shipping, duty, VAT/GST and fees for popular destinations in Africa, the
           GCC, South Asia, Europe and North America. Shipping somewhere else?{" "}
-          <a href="/request-quote" style={{ fontWeight: 700 }}>Request a custom quote</a>. Shipping is calculated using CBC&apos;s current
+          <a href="/request-quote" style={{ fontWeight: 700, color: "var(--brass)", textDecoration: "underline" }}>Request a custom quote</a>. Shipping is calculated using CBC&apos;s current
           carrier pricing — duty and VAT are sourced from published customs rates. Final duty is
           always set by customs on arrival.
         </p>
@@ -699,7 +699,7 @@ export default function LandedCostCalculator() {
         }
         .lcc-hint {
           font-size: 11px;
-          color: #8a8266;
+          color: #5f5a45;
           margin-top: 6px;
         }
         .lcc-calc-btn {
@@ -725,7 +725,7 @@ export default function LandedCostCalculator() {
         .lcc-error {
           margin-top: 14px;
           font-size: 13px;
-          color: var(--clay);
+          color: #8f4220;
           font-family: 'IBM Plex Mono', monospace;
         }
         .lcc-results {
@@ -759,7 +759,7 @@ export default function LandedCostCalculator() {
           font-size: 10.5px;
           letter-spacing: 0.06em;
           text-transform: uppercase;
-          color: var(--teal);
+          color: #4fb3a8;
           border: 1px solid var(--teal-dim);
           padding: 3px 9px;
           margin-bottom: 16px;
@@ -776,7 +776,7 @@ export default function LandedCostCalculator() {
         .lcc-sub {
           font-size: 11px;
           display: block;
-          color: #6b7196;
+          color: #9399bd;
           margin-top: 2px;
         }
         .lcc-line span:last-child {
@@ -822,7 +822,7 @@ export default function LandedCostCalculator() {
           margin-top: 10px;
           font-family: 'IBM Plex Mono', monospace;
           font-size: 10px;
-          color: #6b7196;
+          color: #9399bd;
         }
         @media (max-width: 760px) {
           .lcc-field-grid {

@@ -36,7 +36,7 @@ const C = {
   line: "#EAE3D2",
   green: "#1E8E5A",
   greenSoft: "#E7F6EE",
-  amber: "#B36B00",
+  amber: "#8A5200",
   amberSoft: "#FDF1E0",
 };
 
