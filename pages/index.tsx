@@ -10,6 +10,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import Head from "next/head";
+import Image from "next/image";
 import ReviewsSection from "@/components/ReviewsSection";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -26,6 +27,7 @@ const C = {
   navyDeep: "#081527",
   gold: "#C9A227",
   goldDark: "#A8841A",
+  goldText: "#7A5E0F", // AA-contrast gold for small text on white/ivory/goldSoft
   goldSoft: "#F3E7C9",
   ivory: "#FBF8F2",
   bg: "#FFFFFF",
@@ -166,7 +168,7 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 10 }}>
       <span style={{ width: 22, height: 1, background: C.gold }} />
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2.5px", color: C.goldDark, textTransform: "uppercase" }}>{children}</span>
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2.5px", color: C.goldText, textTransform: "uppercase" }}>{children}</span>
       <span style={{ width: 22, height: 1, background: C.gold }} />
     </div>
   );
@@ -212,13 +214,13 @@ function AddressCard() {
           onClick={handleCopy}
           style={{
             width: "100%", marginTop: 16, background: copied ? C.goldSoft : C.ivory,
-            color: C.goldDark, border: `1.5px dashed ${C.gold}`, borderRadius: 10,
+            color: C.goldText, border: `1.5px dashed ${C.gold}`, borderRadius: 10,
             padding: 12, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
           }}
         >
           {copied ? "✓ Copied!" : "📋 Copy address — paste it at checkout"}
         </button>
-        <p style={{ fontSize: 11, color: C.muted, opacity: 0.75, textAlign: "center", marginTop: 12, marginBottom: 0 }}>
+        <p style={{ fontSize: 11, color: C.muted, textAlign: "center", marginTop: 12, marginBottom: 0 }}>
           Example address shown. Your actual CBC address and suite ID are generated when you create an account.
         </p>
       </div>
@@ -290,7 +292,7 @@ const SHIP_ITEMS: ShipRule[] = [
 function ShipRow({ item }: { item: ShipRule }) {
   const badge =
     item.ok === "yes" ? { text: "✓", color: C.green, bg: C.greenSoft } :
-    item.ok === "restricted" ? { text: "✓*", color: C.goldDark, bg: C.goldSoft } :
+    item.ok === "restricted" ? { text: "✓*", color: C.goldText, bg: C.goldSoft } :
     { text: "Check first", color: C.amber, bg: C.amberSoft };
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 12, padding: "13px 18px", boxShadow: shadowSm }}>
@@ -389,11 +391,13 @@ export default function HomePage() {
 
       <SiteHeader />
 
+      <main>
+
       {/* ═══ 1. HERO ═══ */}
       <section style={{ background: `linear-gradient(180deg, ${C.ivory} 0%, #fff 100%)`, padding: "clamp(40px, 6vw, 64px) clamp(16px, 4vw, 40px) 0" }}>
         <div className="hero-grid" style={{ maxWidth: 1160, margin: "0 auto", alignItems: "center" }}>
           <div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C.goldSoft, border: `1px solid ${C.gold}`, color: C.goldDark, fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", padding: "7px 15px", borderRadius: 99, marginBottom: 22 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C.goldSoft, border: `1px solid ${C.gold}`, color: C.goldText, fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", padding: "7px 15px", borderRadius: 99, marginBottom: 22 }}>
               <span style={{ width: 7, height: 7, borderRadius: "50%", background: C.gold, display: "inline-block" }} />
               UAE TO THE WORLD
             </span>
@@ -417,7 +421,7 @@ export default function HomePage() {
               Shop from your favorite UAE stores, receive packages at your dedicated UAE address, and ship internationally with Cross Border Cart.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 28 }}>
-              <Link href="/signup" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
+              <Link href="/signup" prefetch={false} style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
                 Get your free UAE address
               </Link>
               <Link href="/request-quote" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "15px 24px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -427,7 +431,7 @@ export default function HomePage() {
             <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
               {["UAE shopping address", "International shipping", "Multiple couriers"].map((t) => (
                 <span key={t} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13, color: C.muted }}>
-                  <span style={{ color: C.goldDark }}>✓</span>{t}
+                  <span style={{ color: C.goldText }}>✓</span>{t}
                 </span>
               ))}
             </div>
@@ -438,10 +442,14 @@ export default function HomePage() {
             aspectRatio: "4 / 5", border: `1px solid ${C.line}`,
             boxShadow: "0 30px 60px -24px rgba(15,35,64,0.35)",
           }}>
-            <img
+            <Image
               src="/images/hero-shopper.jpg"
               alt="Shopper in Dubai with CBC packages ready to ship worldwide"
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+              fill
+              priority
+              sizes="(max-width: 860px) 100vw, 540px"
+              quality={70}
+              style={{ objectFit: "cover" }}
             />
             <div style={{ position: "absolute", inset: 0, background: "linear-gradient(0deg, rgba(8,21,39,0.35) 0%, transparent 30%)" }} />
           </div>
@@ -462,7 +470,7 @@ export default function HomePage() {
             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 9 }}>
               {["One address for every order", "Photographed the moment it arrives", "Yours to reuse for every future purchase"].map((t) => (
                 <li key={t} style={{ fontSize: 13.5, color: C.ink, display: "flex", alignItems: "center", gap: 9 }}>
-                  <span style={{ color: C.goldDark, fontWeight: 900 }}>✓</span>{t}
+                  <span style={{ color: C.goldText, fontWeight: 900 }}>✓</span>{t}
                 </li>
               ))}
             </ul>
@@ -519,11 +527,11 @@ export default function HomePage() {
             {RECENT_SHIPMENTS.map((s, i) => <ShipmentCard key={i} s={s} />)}
           </div>
           <div style={{ textAlign: "center" }}>
-            <Link href="/login" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldDark, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
+            <Link href="/login" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldText, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
               Track a Shipment →
             </Link>
           </div>
-          <p style={{ fontSize: 11.5, color: C.muted, opacity: 0.8, textAlign: "center", marginTop: 18 }}>
+          <p style={{ fontSize: 11.5, color: C.muted, textAlign: "center", marginTop: 18 }}>
             Only real, completed shipments are shown here. No customer names, phone numbers or addresses are ever displayed.
           </p>
         </div>
@@ -554,7 +562,7 @@ export default function HomePage() {
             Send eligible purchases from different online stores to your CBC UAE address. Once they arrive, you can request consolidation before international shipping.
           </p>
           <div style={{ textAlign: "center" }}>
-            <Link href="/consolidation" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldDark, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
+            <Link href="/consolidation" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldText, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
               Learn How Consolidation Works →
             </Link>
           </div>
@@ -581,7 +589,7 @@ export default function HomePage() {
                 <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", marginBottom: 4 }}>Package</div>
                 <div style={{ fontSize: 18, fontWeight: 800, color: C.navy }}>CBC-1042</div>
               </div>
-              <span style={{ fontSize: 12, fontWeight: 700, color: C.goldDark, background: C.goldSoft, borderRadius: 99, padding: "6px 14px" }}>Ready to Ship</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: C.goldText, background: C.goldSoft, borderRadius: 99, padding: "6px 14px" }}>Ready to Ship</span>
             </div>
             <div style={{ display: "flex", gap: 24, marginBottom: 18 }}>
               <div>
@@ -625,7 +633,7 @@ export default function HomePage() {
             {CATEGORIES.map((s) => <CategoryCard key={s.name} icon={s.emoji} name={s.name} />)}
           </div>
 
-          <p style={{ fontSize: 11.5, color: C.muted, opacity: 0.8, textAlign: "center", maxWidth: 620, margin: "20px auto 0", lineHeight: 1.7 }}>
+          <p style={{ fontSize: 11.5, color: C.muted, textAlign: "center", maxWidth: 620, margin: "20px auto 0", lineHeight: 1.7 }}>
             Popular examples — not an exhaustive list. Retailer names shown are for reference only; CBC is not affiliated with or endorsed by these retailers, and delivery availability can vary or change.
           </p>
 
@@ -657,14 +665,14 @@ export default function HomePage() {
           <p style={{ fontSize: 14, color: C.muted, maxWidth: 560, margin: "0 auto 28px", lineHeight: 1.7 }}>
             We ship to global destinations. Africa is one of our specialist markets — these routes have instant rates. For any other country, we'll send you a custom quote.
           </p>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2px", color: C.goldDark, textTransform: "uppercase", marginBottom: 14 }}>Africa specialist routes</div>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2px", color: C.goldText, textTransform: "uppercase", marginBottom: 14 }}>Africa specialist routes</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
             {FEATURED_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} featured />)}
             {showAllCountries && MORE_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} />)}
           </div>
           <button
             onClick={() => setShowAllCountries((v) => !v)}
-            style={{ marginTop: 22, background: "none", border: "none", color: C.goldDark, fontWeight: 700, fontSize: 13, cursor: "pointer", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}
+            style={{ marginTop: 22, background: "none", border: "none", color: C.goldText, fontWeight: 700, fontSize: 13, cursor: "pointer", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}
           >
             {showAllCountries ? "Show fewer destinations ↑" : `View all destinations (+${MORE_COUNTRIES.length}) ↓`}
           </button>
@@ -759,7 +767,7 @@ export default function HomePage() {
               Create your free CBC account and your UAE address is ready right away — no credit card needed.
             </p>
             <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-              <Link href="/signup" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 30px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Link href="/signup" prefetch={false} style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 30px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                 Get My UAE Address
               </Link>
               <Link href="/login" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.3)", fontWeight: 700, fontSize: 15, padding: "15px 26px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
@@ -769,6 +777,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      </main>
 
       <FloatingChatButton isOpen={chatOpen} onOpen={() => setChatOpen(true)} />
       <AIChatbotModal open={chatOpen} onClose={() => setChatOpen(false)} />

@@ -189,6 +189,7 @@ export default function SiteHeader() {
           </Link>
           <Link
             href="/signup"
+            prefetch={false}
             style={{
               ...navBtnBase,
               background: `linear-gradient(155deg, ${colors.gold}, ${colors.goldDark})`,
@@ -259,6 +260,7 @@ export default function SiteHeader() {
             </Link>
             <Link
               href="/signup"
+            prefetch={false}
               style={{
                 ...navBtnBase,
                 width: "100%",
