@@ -5,7 +5,7 @@
 // borders (retailers + sourcing) -> Why CBC -> Reviews -> FAQ -> Final CTA.
 // Fraunces stays limited to the hero H1 + final CTA headline only; everything
 // else is Inter. Real flag icons (flagcdn.com). No unverified stats/claims.
-// Click tracking for signup/quote/item/WhatsApp links is global in _app.tsx.
+// Click tracking is global (_app.tsx + lib/analytics.ts); data-cta-location tags the section.
 import Link from "next/link";
 import React, { useState } from "react";
 import Head from "next/head";
@@ -17,7 +17,6 @@ import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import LandedCostCalculator from "@/components/LandedCostCalculator";
 import TrustpilotWidget from "@/components/TrustpilotWidget";
-import { trackEvent } from "@/lib/analytics";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://crossbordercart.com";
 
@@ -117,6 +116,8 @@ function FlagImg({ code, size = 22 }: { code: string; size?: number }) {
     <img
       src={`https://flagcdn.com/w40/${code}.png`}
       alt=""
+      loading="lazy"
+      decoding="async"
       width={size} height={Math.round(size * 0.73)}
       style={{ borderRadius: 3, boxShadow: "0 0 0 1px rgba(0,0,0,0.08)", objectFit: "cover", display: "block" }}
     />
@@ -129,6 +130,7 @@ function FlagPill({ d }: { d: Dest }) {
     <Link
       href={href}
       prefetch={false}
+      data-cta-location="destinations"
       title={d.page ? `Shipping to ${d.name}` : `Get a shipping quote for ${d.name}`}
       style={{
         display: "flex", alignItems: "center", gap: 9, textDecoration: "none",
@@ -189,7 +191,7 @@ function AddressCard() {
     <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 20, boxShadow: shadowMd, overflow: "hidden", maxWidth: 400, margin: "0 auto", width: "100%" }}>
       <div style={{ background: `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})`, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={{ color: "#fff", fontWeight: 800, fontSize: 13.5 }}>Your CBC Dubai address</span>
-        <img src="https://flagcdn.com/w40/ae.png" alt="" width={22} height={16} style={{ borderRadius: 3 }} />
+        <img src="https://flagcdn.com/w40/ae.png" alt="" width={22} height={16} loading="lazy" decoding="async" style={{ borderRadius: 3 }} />
       </div>
       <div style={{ padding: 22 }}>
         <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "1.5px", color: C.goldText, background: C.goldSoft, borderRadius: 99, padding: "4px 10px", display: "inline-block", marginBottom: 8 }}>EXAMPLE ONLY</div>
@@ -208,6 +210,7 @@ function AddressCard() {
         <Link
           href="/signup"
           prefetch={false}
+          data-cta-location="address_card"
           style={{
             display: "block", width: "100%", marginTop: 16, textAlign: "center",
             background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff",
@@ -250,6 +253,7 @@ function ServiceCard({ s }: { s: Service }) {
       <Link
         href={s.href}
         prefetch={false}
+        data-cta-location="service_cards"
         style={{
           background: s.href === "/signup" ? `linear-gradient(155deg, ${C.gold}, ${C.goldDark})` : C.navy,
           color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 18px", borderRadius: 11,
@@ -322,11 +326,6 @@ export default function HomePage() {
 
   const [chatOpen, setChatOpen] = useState(false);
 
-  // GA4: count a calculator use when its Calculate button is pressed.
-  const onCalculatorClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".lcc-calc-btn")) trackEvent("calculator_use");
-  };
-
   return (
     <div style={{ background: C.bg, minHeight: "100vh", overflowX: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
       <Head>
@@ -334,7 +333,7 @@ export default function HomePage() {
 
   <meta
     name="description"
-    content="Get a free UAE shopping address, consolidate packages and ship worldwide from Dubai with Cross Border Cart. Instant rates on popular routes and personalised courier quotes for every other destination."
+    content="Get a free UAE shopping address, consolidate packages and ship internationally from Dubai with Cross Border Cart. Instant rates on selected routes and personalised shipping quotes for destinations worldwide."
   />
 
   <meta name="robots" content="index, follow" />
@@ -404,10 +403,10 @@ export default function HomePage() {
               Shop UAE stores with your free UAE address, send parcels abroad, or let us source a product for you. We compare courier options and handle international delivery from Dubai.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 28 }}>
-              <Link href="/signup" prefetch={false} style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
+              <Link href="/signup" prefetch={false} data-cta-location="hero" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
                 Get your free UAE address
               </Link>
-              <Link href="/request-quote" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "15px 24px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Link href="/request-quote" data-cta-location="hero" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "15px 24px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                 Get a shipping quote
               </Link>
             </div>
@@ -454,7 +453,7 @@ export default function HomePage() {
       </section>
 
       {/* ═══ 3. SHIPPING CALCULATOR ═══ */}
-      <div id="calculator" onClickCapture={onCalculatorClick}>
+      <div id="calculator">
         <LandedCostCalculator />
       </div>
 
@@ -508,7 +507,7 @@ export default function HomePage() {
             <Eyebrow>Dubai to the World</Eyebrow>
             <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 10 }}>Where We Deliver</h2>
             <p style={{ fontSize: 14, color: C.muted, maxWidth: 580, margin: "0 auto", lineHeight: 1.7 }}>
-              Africa is our specialist market. Routes marked ★ have instant rates. For every other country, tap it and we&apos;ll compare courier options and send you a quote before you pay.
+              Africa is our specialist market. Routes marked ★ have instant estimates in the calculator above. For other countries, tap the flag and we&apos;ll compare courier options and send you a quote before you pay.
             </p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
@@ -523,9 +522,9 @@ export default function HomePage() {
           </div>
           <div style={{ marginTop: 30, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: "20px 24px", boxShadow: shadowSm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 300px", fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
-              <strong style={{ color: C.navy }}>Country not listed?</strong> We ship worldwide. Tell us the destination and package size and we&apos;ll send you a quote.
+              <strong style={{ color: C.navy }}>Country not listed?</strong> Request shipping to destinations worldwide, subject to courier availability. Tell us the destination and package size and we&apos;ll send you a quote.
             </div>
-            <Link href="/request-quote" style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "12px 22px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap" }}>
+            <Link href="/request-quote" data-cta-location="destinations" style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "12px 22px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap" }}>
               Request a quote →
             </Link>
           </div>
@@ -560,7 +559,7 @@ export default function HomePage() {
                 <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.6 }}>Tell us what you&apos;re looking for and we&apos;ll help you check available sourcing options.</div>
               </div>
             </div>
-            <Link href="/request-item" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 24px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>
+            <Link href="/request-item" data-cta-location="shop_section" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 24px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>
               Request an Item →
             </Link>
           </div>
@@ -600,7 +599,7 @@ export default function HomePage() {
             <p style={{ fontSize: 14, color: C.muted }}>Everything you need to know before you start shipping.</p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and getting your UAE address is free. When you ship, you pay the international shipping cost plus any applicable handling or optional service fees, such as consolidation. You see the full cost before you pay." />
+            <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and receiving your UAE address is free. International shipping, handling, storage and optional services such as consolidation may have separate charges where applicable. All CBC charges are confirmed before you pay." />
             <FAQItem q="Which countries can I ship to?" a="We ship from the UAE to destinations worldwide. Popular routes such as Ethiopia, Kenya, Nigeria, Uganda and Ghana have instant rates. For other countries, we compare available couriers and send you a custom quote before you pay." />
             <FAQItem q="Can I send a parcel without shopping online?" a="Yes. If you're in the UAE and need to send something abroad, request a quote with the destination and package details. We'll check available courier options and come back to you with a price before anything is booked." />
             <FAQItem q="What can I ship?" a="Clothing, shoes, toys and most home items ship without issue. Phones, laptops, cosmetics and anything with batteries can face airline, carrier, customs or destination-country restrictions, so check before you buy. See our prohibited items page, or ask us on WhatsApp about a specific item." />
@@ -628,10 +627,10 @@ export default function HomePage() {
               Create your free CBC account and your UAE address is ready right away — no credit card needed.
             </p>
             <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-              <Link href="/signup" prefetch={false} style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 30px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Link href="/signup" prefetch={false} data-cta-location="final_cta" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 30px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                 Get My UAE Address
               </Link>
-              <Link href="/login" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.3)", fontWeight: 700, fontSize: 15, padding: "15px 26px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Link href="/track" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.3)", fontWeight: 700, fontSize: 15, padding: "15px 26px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
                 Track a Shipment
               </Link>
             </div>

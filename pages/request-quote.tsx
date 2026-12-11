@@ -10,6 +10,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { countryName, countryOptions, flagUrl } from "@/lib/countries";
 import { citiesFor } from "@/lib/cities";
+import { trackEvent } from "@/lib/analytics";
 
 const C = {
   navy: "#0F2340", navyDeep: "#081527", gold: "#C9A227", goldDark: "#A8841A",
@@ -126,6 +127,7 @@ export default function RequestQuotePage() {
       }
       if (!r.ok || !d.ok) throw new Error(d.error || "Couldn't send your request");
       setDone({ quoteNo: d.quote.quoteNo });
+      trackEvent("generate_lead", { lead_type: "shipping_quote", country });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e: any) {
       setSubmitError(e?.message || "Couldn't send your request");

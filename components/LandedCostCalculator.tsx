@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackEvent } from '@/lib/analytics';
 
 /**
  * Landed Cost Calculator — CrossBorderCart homepage widget.
@@ -345,6 +346,7 @@ export default function LandedCostCalculator() {
     }
     setError(null);
     setCalculating(true);
+    trackEvent('calculator_use', { destination: String(destKey) });
 
     const dest = DESTINATIONS[destKey];
 
@@ -383,6 +385,7 @@ export default function LandedCostCalculator() {
     const localTotal =
       rates && rates[dest.currency] && dest.currency !== 'USD' ? total * rates[dest.currency] : null;
 
+    trackEvent('calculator_result', { destination: String(destKey), live_rate: shippingIsLive });
     setResult({
       declaredValue: v,
       shipping,

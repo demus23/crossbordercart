@@ -11,6 +11,7 @@ import {
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import { trackEvent } from "@/lib/analytics";
 
 import { countries, popularCountries, countryCodeByName } from "@/utils/countries";
 import { citiesFor, dialCode } from "@/lib/cities";
@@ -329,6 +330,8 @@ export default function SignupPage() {
 
         They must verify email.
       */
+
+      trackEvent("sign_up", { method: "email" });
 
       await router.push(
         `/check-email?email=${encodeURIComponent(

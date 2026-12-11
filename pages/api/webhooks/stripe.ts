@@ -12,6 +12,7 @@ import { sendEmail } from "@/lib/email/resend";
 import OrderConfirmationEmail from "@/emails/OrderConfirmation";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
 import { markQuotePaid } from "@/lib/quotePayments";
+import { sendGa4Purchase } from "@/lib/ga4Server";
 
 export const config = {
   api: { bodyParser: false },
@@ -134,6 +135,40 @@ async function getEmailNameAndItemsFromPI(
   return { email, name, items };
 }
 
+/**
+ * GA4 `purchase` once per paid invoice/quote, whichever Stripe event arrives first
+ * (checkout.session.completed and payment_intent.succeeded can both fire).
+ * Never throws — analytics must not affect payment processing.
+ */
+async function recordGa4Purchase(opts: {
+  transactionId: string;
+  amountMinor: number | null | undefined;
+  currency: string | null | undefined;
+  itemName: string;
+  clientKey?: string;
+}) {
+  try {
+    const sent = await Activity.exists({ action: "ga4.purchase.sent", entity: "payment", entityId: opts.transactionId });
+    if (sent) return;
+    await sendGa4Purchase({
+      transactionId: opts.transactionId,
+      value: fromStripeAmount(opts.amountMinor),
+      currency: (opts.currency || "aed").toUpperCase(),
+      itemName: opts.itemName,
+      clientKey: opts.clientKey,
+    });
+    await Activity.create({
+      action: "ga4.purchase.sent",
+      entity: "payment",
+      entityId: opts.transactionId,
+      details: { amountMinor: opts.amountMinor, currency: opts.currency },
+      createdAt: new Date(),
+    });
+  } catch (e) {
+    console.warn("[stripe webhook] GA4 purchase skipped:", (e as Error).message);
+  }
+}
+
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
@@ -185,6 +220,13 @@ export default async function handler(
         if (cs.metadata?.purpose === "shipping_quote" && cs.metadata?.quoteRequestId) {
           if (cs.payment_status === "paid") {
             await markQuotePaid(cs.metadata.quoteRequestId, cs.id);
+            await recordGa4Purchase({
+              transactionId: `quote-${cs.metadata.quoteRequestId}`,
+              amountMinor: cs.amount_total,
+              currency: cs.currency,
+              itemName: "Shipping quote",
+              clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+            });
           }
           break;
         }
@@ -222,6 +264,16 @@ export default async function handler(
           stripeCheckoutSessionId: cs.id,
           stripePaymentIntentId: paymentIntentId,
         });
+
+        if (cs.payment_status === "paid") {
+          await recordGa4Purchase({
+            transactionId: invoiceNo,
+            amountMinor: cs.amount_total,
+            currency: cs.currency,
+            itemName: "Shipment",
+            clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+          });
+        }
 
         await Activity.create({
           action: "checkout.completed",
@@ -291,6 +343,14 @@ export default async function handler(
           invoiceNo,
           shipmentId,
           stripePaymentIntentId: pi.id,
+        });
+
+        await recordGa4Purchase({
+          transactionId: invoiceNo,
+          amountMinor: pi.amount_received ?? pi.amount,
+          currency: pi.currency,
+          itemName: "Shipment",
+          clientKey: pi.metadata?.userId || (typeof pi.customer === "string" ? pi.customer : undefined),
         });
 
         await Activity.create({

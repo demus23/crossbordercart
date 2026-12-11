@@ -4,10 +4,8 @@
 // sourcing options in the UAE. It does NOT purchase on their behalf — that's
 // a distinct, later service with its own pricing model.
 //
-// NOTE FOR NATI: this posts to /api/request-item, which doesn't exist yet.
-// You'll need a backend route that stores the submission (and forwards the
-// optional photo upload somewhere — S3/Cloudinary/etc.) before this goes live.
-// Until then this form will fail gracefully with the error message state.
+// Posts to /api/request-item, which emails the request (and optional photo) to
+// SUPPORT_EMAIL / support@crossbordercart.com.
 import Link from "next/link";
 import React, { useState } from "react";
 import Head from "next/head";
@@ -16,6 +14,7 @@ import SiteFooter from "@/components/SiteFooter";
 import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import { countries } from "@/utils/countries";
+import { trackEvent } from "@/lib/analytics";
 
 const C = {
   navy: "#0F2340",
@@ -74,6 +73,7 @@ export default function RequestItemPage() {
 
       const res = await fetch("/api/request-item", { method: "POST", body });
       if (!res.ok) throw new Error("Request failed");
+      trackEvent("item_request_submitted", { country: form.country });
       setStatus("success");
       setForm(initialForm);
       setPhoto(null);
