@@ -342,7 +342,7 @@ export default function HomePage() {
 
   <meta
     property="og:title"
-    content="Cross Border Cart | Shop the UAE. Delivered Worldwide."
+    content="Cross Border Cart | Shop Anywhere. Ship from the UAE."
   />
   <meta
     property="og:description"
@@ -358,7 +358,7 @@ export default function HomePage() {
   <meta name="twitter:card" content="summary_large_image" />
   <meta
     name="twitter:title"
-    content="Cross Border Cart | Shop the UAE. Delivered Worldwide."
+    content="Cross Border Cart | Shop Anywhere. Ship from the UAE."
   />
   <meta
     name="twitter:description"
@@ -381,7 +381,7 @@ export default function HomePage() {
           <div>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C.goldSoft, border: `1px solid ${C.gold}`, color: C.goldText, fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", padding: "7px 15px", borderRadius: 99, marginBottom: 22 }}>
               <span style={{ width: 7, height: 7, borderRadius: "50%", background: C.gold, display: "inline-block" }} />
-              UAE TO THE WORLD
+              YOUR UAE GATEWAY TO THE WORLD
             </span>
             <h1
   style={{
@@ -394,13 +394,13 @@ export default function HomePage() {
     color: C.navy,
   }}
 >
-  Shop the UAE.<br />
-  Delivered <span style={{ color: C.goldDark, fontStyle: "italic" }}>
-    worldwide.
+  Shop anywhere.<br />
+  Ship from <span style={{ color: C.goldDark, fontStyle: "italic" }}>
+    the UAE.
   </span>
 </h1>
             <p style={{ fontSize: 17, color: C.muted, lineHeight: 1.7, maxWidth: 480, marginBottom: 30 }}>
-              Shop UAE stores with your free UAE address, send parcels abroad, or let us source a product for you. We compare courier options and handle international delivery from Dubai.
+              Shop UAE stores, or international retailers that deliver to the UAE, with your free UAE address. We handle parcel forwarding, product sourcing and international shipping from Dubai.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 28 }}>
               <Link href="/signup" prefetch={false} data-cta-location="hero" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
