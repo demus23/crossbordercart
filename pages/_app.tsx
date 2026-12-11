@@ -10,11 +10,19 @@ import { SessionProvider } from "next-auth/react";
 import { MantineProvider } from "@mantine/core";
 import { ToastContainer } from "react-toastify";
 import CapacitorNative from "../components/CapacitorNative";
+import { useEffect } from "react";
+import { trackLinkClick } from "../lib/analytics";
 
 const GA_MEASUREMENT_ID = "G-3H0471HBRN";
 const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
 
 export default function MyApp({ Component, pageProps }: AppProps) {
+  // GA4 conversion clicks (signup / quote / item request / WhatsApp), site-wide.
+  useEffect(() => {
+    document.addEventListener("click", trackLinkClick, true);
+    return () => document.removeEventListener("click", trackLinkClick, true);
+  }, []);
+
   return (
     <>
       <Head>

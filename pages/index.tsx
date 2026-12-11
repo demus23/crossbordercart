@@ -1,12 +1,11 @@
-// pages/index.tsx — Cross Border Cart v9 (global repositioning: UAE to the world,
+// pages/index.tsx — Cross Border Cart v10 (global shopping + shipping platform,
 // Africa kept as a specialist market; non-rated countries go to a custom quote)
-// v8 notes:
-// Adds 4 new sections and reorders the whole homepage:
-// Hero -> How It Works -> Calculator -> Recent Shipments (NEW) -> Consolidation (NEW)
-// -> Package Control (NEW) -> Categories -> Destinations -> What Can I Ship (NEW)
-// -> Trust row -> Reviews -> FAQ -> Final CTA.
+// 10 sections: Hero -> Three services -> Calculator -> How CBC works (steps +
+// address + consolidation) -> Destinations by region (clickable) -> Shop without
+// borders (retailers + sourcing) -> Why CBC -> Reviews -> FAQ -> Final CTA.
 // Fraunces stays limited to the hero H1 + final CTA headline only; everything
 // else is Inter. Real flag icons (flagcdn.com). No unverified stats/claims.
+// Click tracking for signup/quote/item/WhatsApp links is global in _app.tsx.
 import Link from "next/link";
 import React, { useState } from "react";
 import Head from "next/head";
@@ -18,6 +17,7 @@ import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import LandedCostCalculator from "@/components/LandedCostCalculator";
 import TrustpilotWidget from "@/components/TrustpilotWidget";
+import { trackEvent } from "@/lib/analytics";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://crossbordercart.com";
 
@@ -123,18 +123,25 @@ function FlagImg({ code, size = 22 }: { code: string; size?: number }) {
   );
 }
 
-function FlagPill({ code, name, featured }: { code: string; name: string; featured?: boolean }) {
+function FlagPill({ d }: { d: Dest }) {
+  const href = d.page ? `/ship-to/${d.page}` : `/request-quote?country=${d.code.toUpperCase()}`;
   return (
-    <span style={{
-      display: "flex", alignItems: "center", gap: 10,
-      background: featured ? `linear-gradient(155deg, ${C.goldSoft}, #fff)` : "#fff",
-      border: `1.5px solid ${featured ? C.gold : C.line}`,
-      borderRadius: 99, padding: "9px 18px 9px 10px",
-      fontWeight: 600, fontSize: 14, color: C.navy, boxShadow: shadowSm,
-    }}>
-      <FlagImg code={code} />
-      {name}
-    </span>
+    <Link
+      href={href}
+      prefetch={false}
+      title={d.page ? `Shipping to ${d.name}` : `Get a shipping quote for ${d.name}`}
+      style={{
+        display: "flex", alignItems: "center", gap: 9, textDecoration: "none",
+        background: d.instant ? `linear-gradient(155deg, ${C.goldSoft}, #fff)` : "#fff",
+        border: `1.5px solid ${d.instant ? C.gold : C.line}`,
+        borderRadius: 99, padding: "8px 16px 8px 9px",
+        fontWeight: 600, fontSize: 14, color: C.navy, boxShadow: shadowSm,
+      }}
+    >
+      <FlagImg code={d.code} />
+      {d.name}
+      {d.instant && <span aria-label="instant rates" style={{ color: C.goldText, fontSize: 12 }}>★</span>}
+    </Link>
   );
 }
 
@@ -174,23 +181,10 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ═══ NEW: sample address card with real copy-to-clipboard.
-   Values shown are an illustrative example, not an assigned real address —
-   each customer's actual address and suite ID are generated on signup. ═══ */
+/* ═══ Sample address card. Values are an illustrative example, not a real
+   assigned address — so there is deliberately NO copy button (a copied
+   example address could be pasted at a real checkout and lose a parcel). ═══ */
 function AddressCard() {
-  const [copied, setCopied] = useState(false);
-  const SAMPLE = "Amina W. (CBC-10482), CBC Receiving Centre – Example, Dubai, United Arab Emirates";
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(SAMPLE);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // clipboard API unavailable — fail silently, button just won't confirm
-    }
-  };
-
   return (
     <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 20, boxShadow: shadowMd, overflow: "hidden", maxWidth: 400, margin: "0 auto", width: "100%" }}>
       <div style={{ background: `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})`, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -198,9 +192,10 @@ function AddressCard() {
         <img src="https://flagcdn.com/w40/ae.png" alt="" width={22} height={16} style={{ borderRadius: 3 }} />
       </div>
       <div style={{ padding: 22 }}>
+        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "1.5px", color: C.goldText, background: C.goldSoft, borderRadius: 99, padding: "4px 10px", display: "inline-block", marginBottom: 8 }}>EXAMPLE ONLY</div>
         {[
           ["Name", "Amina W. (CBC-10482)"],
-          ["Address", "CBC Receiving Centre – Example"],
+          ["Address", "CBC Receiving Centre"],
           ["City", "Dubai"],
           ["Country", "United Arab Emirates"],
           ["Phone", "Provided after signup"],
@@ -210,99 +205,98 @@ function AddressCard() {
             <span style={{ fontWeight: 700, color: C.navy, textAlign: "right" }}>{v}</span>
           </div>
         ))}
-        <button
-          onClick={handleCopy}
+        <Link
+          href="/signup"
+          prefetch={false}
           style={{
-            width: "100%", marginTop: 16, background: copied ? C.goldSoft : C.ivory,
-            color: C.goldText, border: `1.5px dashed ${C.gold}`, borderRadius: 10,
-            padding: 12, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
+            display: "block", width: "100%", marginTop: 16, textAlign: "center",
+            background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff",
+            borderRadius: 10, padding: 12, fontWeight: 700, fontSize: 13.5, textDecoration: "none",
           }}
         >
-          {copied ? "✓ Copied!" : "📋 Copy address — paste it at checkout"}
-        </button>
+          Get my real UAE address →
+        </Link>
         <p style={{ fontSize: 11, color: C.muted, textAlign: "center", marginTop: 12, marginBottom: 0 }}>
-          Example address shown. Your actual CBC address and suite ID are generated when you create an account.
+          Your own address and suite ID are created when you sign up. Don&apos;t use this example at checkout.
         </p>
       </div>
     </div>
   );
 }
 
-/* ═══ DISABLED along with the Recent Shipments section below — see that
-   block's comment for why. Uncomment together when real data is ready.
-
-type Shipment = { fromCode: string; fromCity: string; toCode: string; toCity: string; weight: string; status: string };
-const RECENT_SHIPMENTS: Shipment[] = [
-  { fromCode: "ae", fromCity: "Dubai", toCode: "er", toCity: "Asmara", weight: "3.4 kg", status: "Delivered" },
-  { fromCode: "ae", fromCity: "Dubai", toCode: "ng", toCity: "Abuja", weight: "1.0 kg", status: "Delivered" },
+/* ═══ Three core services ═══ */
+type Service = { icon: string; title: string; lines: string[]; cta: string; href: string };
+const SERVICES: Service[] = [
+  { icon: "🛍️", title: "Shop & Ship", lines: ["Shop from UAE stores", "Get your free UAE address", "Consolidate eligible purchases"], cta: "Get Free Address", href: "/signup" },
+  { icon: "📦", title: "International Shipping", lines: ["Need to send something abroad?", "We check available courier options", "Get a personalised quote"], cta: "Request a Quote", href: "/request-quote" },
+  { icon: "🔎", title: "Product Sourcing", lines: ["Looking for a product in the UAE?", "We help you find it", "We arrange the purchase and shipping"], cta: "Request an Item", href: "/request-item" },
 ];
-
-function ShipmentCard({ s }: { s: Shipment }) {
+function ServiceCard({ s }: { s: Service }) {
   return (
-    <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 16, padding: "18px 20px", boxShadow: shadowSm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <FlagImg code={s.fromCode} size={24} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: C.navy }}>{s.fromCity}</span>
-        <span style={{ color: C.gold, fontSize: 15 }}>→</span>
-        <FlagImg code={s.toCode} size={24} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: C.navy }}>{s.toCity}</span>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-        <span style={{ fontSize: 12.5, color: C.muted }}>{s.weight}</span>
-        <span style={{ fontSize: 11.5, fontWeight: 700, color: C.green, background: C.greenSoft, borderRadius: 99, padding: "4px 12px" }}>{s.status}</span>
-      </div>
+    <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 20, padding: "28px 26px", boxShadow: shadowSm, display: "flex", flexDirection: "column" }}>
+      <div style={{
+        width: 54, height: 54, borderRadius: 16, marginBottom: 16,
+        background: `linear-gradient(155deg, ${C.goldSoft}, #fff)`, border: `1px solid ${C.gold}66`,
+        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24,
+      }}>{s.icon}</div>
+      <h3 style={{ fontFamily: "Inter, sans-serif", fontSize: 18, fontWeight: 800, color: C.navy, marginBottom: 12 }}>{s.title}</h3>
+      <ul style={{ listStyle: "none", padding: 0, margin: "0 0 22px", display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+        {s.lines.map((l) => (
+          <li key={l} style={{ fontSize: 14, color: C.muted, display: "flex", gap: 8 }}>
+            <span style={{ color: C.goldText, fontWeight: 900 }}>✓</span>{l}
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={s.href}
+        prefetch={false}
+        style={{
+          background: s.href === "/signup" ? `linear-gradient(155deg, ${C.gold}, ${C.goldDark})` : C.navy,
+          color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 18px", borderRadius: 11,
+          textAlign: "center", textDecoration: "none",
+        }}
+      >
+        {s.cta} →
+      </Link>
     </div>
   );
 }
-*/
 
-/* ═══ NEW: Consolidation flow diagram ═══ */
-function FlowNode({ icon, label, sub, dark }: { icon: string; label: string; sub?: string; dark?: boolean }) {
-  return (
-    <div style={{
-      background: dark ? `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})` : "#fff",
-      border: dark ? "none" : `1px solid ${C.line}`,
-      borderRadius: 16, padding: "16px 22px", boxShadow: dark ? shadowMd : shadowSm,
-      display: "flex", alignItems: "center", gap: 12, minWidth: 220, justifyContent: "center",
-    }}>
-      <span style={{ fontSize: 22 }}>{icon}</span>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: dark ? "#fff" : C.navy }}>{label}</div>
-        {sub && <div style={{ fontSize: 11.5, color: dark ? "rgba(255,255,255,0.7)" : C.muted }}>{sub}</div>}
-      </div>
-    </div>
-  );
-}
-function FlowArrow() {
-  return <div style={{ color: C.gold, fontSize: 20, margin: "6px 0", lineHeight: 1 }}>↓</div>;
-}
-
-/* ═══ NEW: What Can I Ship checklist ═══ */
-type ShipRule = { icon: string; name: string; ok: "yes" | "restricted" | "check" };
-const SHIP_ITEMS: ShipRule[] = [
-  { icon: "👗", name: "Clothing", ok: "yes" },
-  { icon: "👟", name: "Shoes", ok: "yes" },
-  { icon: "💻", name: "Laptops", ok: "restricted" },
-  { icon: "📱", name: "Phones", ok: "restricted" },
-  { icon: "💄", name: "Cosmetics", ok: "restricted" },
-  { icon: "🧸", name: "Toys", ok: "yes" },
-  { icon: "🏠", name: "Home items", ok: "yes" },
-  { icon: "🔋", name: "Batteries", ok: "check" },
+/* ═══ Worldwide destinations. `page` = an existing /ship-to/<slug> page
+   (lib/africaShippingData.ts). No page → links to the quote form, prefilled.
+   `instant` = routes with instant rates. Don't add a `page` slug that
+   doesn't exist in africaShippingData (getStaticPaths uses fallback:false). ═══ */
+type Dest = { code: string; name: string; page?: string; instant?: boolean };
+const REGIONS: { name: string; countries: Dest[] }[] = [
+  { name: "Africa · specialist routes", countries: [
+    { code: "et", name: "Ethiopia", page: "ethiopia", instant: true },
+    { code: "ke", name: "Kenya", page: "kenya", instant: true },
+    { code: "ng", name: "Nigeria", page: "nigeria", instant: true },
+    { code: "ug", name: "Uganda", page: "uganda", instant: true },
+    { code: "gh", name: "Ghana", page: "ghana", instant: true },
+    { code: "er", name: "Eritrea" },
+    { code: "tz", name: "Tanzania", page: "tanzania" },
+    { code: "rw", name: "Rwanda", page: "rwanda" },
+    { code: "zm", name: "Zambia", page: "zambia" },
+    { code: "so", name: "Somalia", page: "somalia" },
+    { code: "za", name: "South Africa", page: "south-africa" },
+    { code: "eg", name: "Egypt", page: "egypt" },
+    { code: "ma", name: "Morocco", page: "morocco" },
+  ]},
+  { name: "Middle East", countries: [
+    { code: "sa", name: "Saudi Arabia" }, { code: "qa", name: "Qatar" }, { code: "kw", name: "Kuwait" },
+    { code: "om", name: "Oman" }, { code: "bh", name: "Bahrain" },
+  ]},
+  { name: "Asia", countries: [
+    { code: "in", name: "India" }, { code: "pk", name: "Pakistan" }, { code: "ph", name: "Philippines" }, { code: "jp", name: "Japan" },
+  ]},
+  { name: "Europe", countries: [
+    { code: "gb", name: "United Kingdom" }, { code: "de", name: "Germany" }, { code: "fr", name: "France" }, { code: "ch", name: "Switzerland" },
+  ]},
+  { name: "Americas & Oceania", countries: [
+    { code: "us", name: "United States" }, { code: "ca", name: "Canada" }, { code: "au", name: "Australia" }, { code: "nz", name: "New Zealand" },
+  ]},
 ];
-function ShipRow({ item }: { item: ShipRule }) {
-  const badge =
-    item.ok === "yes" ? { text: "✓", color: C.green, bg: C.greenSoft } :
-    item.ok === "restricted" ? { text: "✓*", color: C.goldText, bg: C.goldSoft } :
-    { text: "Check first", color: C.amber, bg: C.amberSoft };
-  return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 12, padding: "13px 18px", boxShadow: shadowSm }}>
-      <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 600, color: C.navy }}>
-        <span style={{ fontSize: 18 }}>{item.icon}</span>{item.name}
-      </span>
-      <span style={{ fontSize: 12.5, fontWeight: 800, color: badge.color, background: badge.bg, borderRadius: 99, padding: "4px 12px" }}>{badge.text}</span>
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════
    MAIN PAGE
@@ -324,34 +318,23 @@ export default function HomePage() {
     { emoji: "💄", name: "Sephora" },
   ];
 
-  const FEATURED_COUNTRIES = [
-    { code: "et", name: "Ethiopia" },
-    { code: "ke", name: "Kenya" },
-    { code: "ng", name: "Nigeria" },
-    { code: "ug", name: "Uganda" },
-    { code: "gh", name: "Ghana" },
-  ];
-  const MORE_COUNTRIES = [
-    { code: "tz", name: "Tanzania" },
-    { code: "rw", name: "Rwanda" },
-    { code: "zm", name: "Zambia" },
-    { code: "so", name: "Somalia" },
-    { code: "za", name: "South Africa" },
-    { code: "eg", name: "Egypt" },
-    { code: "ma", name: "Morocco" },
-  ];
+
 
   const [chatOpen, setChatOpen] = useState(false);
-  const [showAllCountries, setShowAllCountries] = useState(false);
+
+  // GA4: count a calculator use when its Calculate button is pressed.
+  const onCalculatorClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest(".lcc-calc-btn")) trackEvent("calculator_use");
+  };
 
   return (
     <div style={{ background: C.bg, minHeight: "100vh", overflowX: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
       <Head>
-  <title>Shop the UAE, Ship Worldwide | Free UAE Shopping Address | Cross Border Cart</title>
+  <title>UAE Package Forwarding &amp; Worldwide Shipping | Cross Border Cart</title>
 
   <meta
     name="description"
-    content="Get a free UAE shopping address, shop your favorite UAE stores and ship internationally from Dubai with Cross Border Cart. Instant rates for popular routes, custom quotes for everywhere else."
+    content="Get a free UAE shopping address, consolidate packages and ship worldwide from Dubai with Cross Border Cart. Instant rates on popular routes and personalised courier quotes for every other destination."
   />
 
   <meta name="robots" content="index, follow" />
@@ -418,7 +401,7 @@ export default function HomePage() {
   </span>
 </h1>
             <p style={{ fontSize: 17, color: C.muted, lineHeight: 1.7, maxWidth: 480, marginBottom: 30 }}>
-              Shop from your favorite UAE stores, receive packages at your dedicated UAE address, and ship internationally with Cross Border Cart.
+              Shop UAE stores with your free UAE address, send parcels abroad, or let us source a product for you. We compare courier options and handle international delivery from Dubai.
             </p>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 28 }}>
               <Link href="/signup" prefetch={false} style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "15px 28px", borderRadius: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 10px 24px -10px rgba(169,132,26,0.55)" }}>
@@ -456,34 +439,29 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══ 1b. NEW — YOUR SHOPPING ADDRESS IN DUBAI ═══ */}
-      <section style={{ padding: "56px clamp(16px, 4vw, 40px)", background: "#fff" }}>
-        <div className="addr-grid" style={{ maxWidth: 1100, margin: "0 auto", alignItems: "center" }}>
-          <div>
-            <Eyebrow>Receive</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 14 }}>
-              Your Shopping Address in Dubai
-            </h2>
-            <p style={{ fontSize: 15, color: C.muted, lineHeight: 1.75, marginBottom: 18 }}>
-              When you create a CBC account, you get a personal Dubai address. Use it as the delivery address at checkout on any store that can ship there — your packages arrive at our warehouse, not your inbox full of tracking confusion.
-            </p>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 9 }}>
-              {["One address for every order", "Photographed the moment it arrives", "Yours to reuse for every future purchase"].map((t) => (
-                <li key={t} style={{ fontSize: 13.5, color: C.ink, display: "flex", alignItems: "center", gap: 9 }}>
-                  <span style={{ color: C.goldText, fontWeight: 900 }}>✓</span>{t}
-                </li>
-              ))}
-            </ul>
+      {/* ═══ 2. THREE CORE SERVICES ═══ */}
+      <section style={{ padding: "64px clamp(16px, 4vw, 40px) 56px", background: "#fff" }}>
+        <div style={{ maxWidth: 1120, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: 36 }}>
+            <Eyebrow>What we do</Eyebrow>
+            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.3rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>How can CBC help you?</h2>
+            <p style={{ fontSize: 15, color: C.muted }}>Pick what you need. All three start from Dubai.</p>
           </div>
-
-          <AddressCard />
+          <div className="svc-3-grid">
+            {SERVICES.map((s) => <ServiceCard key={s.title} s={s} />)}
+          </div>
         </div>
       </section>
 
-      {/* ═══ 2. HOW IT WORKS ═══ */}
-      <section style={{ padding: "88px clamp(16px, 4vw, 40px) 60px", background: "#fff" }}>
+      {/* ═══ 3. SHIPPING CALCULATOR ═══ */}
+      <div id="calculator" onClickCapture={onCalculatorClick}>
+        <LandedCostCalculator />
+      </div>
+
+      {/* ═══ 4. HOW CBC WORKS (address + steps + consolidation) ═══ */}
+      <section style={{ padding: "80px clamp(16px, 4vw, 40px) 64px", background: "#fff" }}>
         <div style={{ maxWidth: 1120, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 52 }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
             <Eyebrow>Simple &amp; Secure</Eyebrow>
             <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.7rem, 3.5vw, 2.5rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>From Online Shopping to Your Door</h2>
             <p style={{ fontSize: 15, color: C.muted }}>Shop online. Getting it from your CBC UAE address to your destination is the part we handle.</p>
@@ -493,151 +471,83 @@ export default function HomePage() {
             <div className="steps-5-grid">
               <Step n="1" icon="🛍️" title="Shop" desc="Shop from eligible online stores that deliver to your CBC UAE address." />
               <Step n="2" icon="📍" title="Send to CBC" desc="Use your personal CBC UAE address at checkout." />
-              <Step n="3" icon="🏬" title="We Receive" desc="Your purchases arrive at our Dubai warehouse." />
-              <Step n="4" icon="📦" title="Consolidate & Ship" desc="We can consolidate eligible packages into one shipment to simplify delivery and potentially reduce shipping costs." />
+              <Step n="3" icon="📷" title="We Receive" desc="Your purchases arrive at our Dubai warehouse and are photographed." />
+              <Step n="4" icon="📦" title="Consolidate & Ship" desc="Combine eligible packages into one shipment and choose a courier option." />
               <Step n="5" icon="🏠" title="Delivered" desc="Track your shipment until it reaches your door." />
             </div>
           </div>
+
+          <div className="addr-grid" style={{ alignItems: "center", marginTop: 64 }}>
+            <div>
+              <h3 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.3rem, 2.6vw, 1.7rem)", fontWeight: 900, color: C.navy, marginBottom: 12 }}>
+                Your shopping address in Dubai
+              </h3>
+              <p style={{ fontSize: 15, color: C.muted, lineHeight: 1.75, marginBottom: 18 }}>
+                Create a free CBC account and you get a personal Dubai address. Use it at checkout on any store that ships within the UAE. Once your packages arrive, you see their weight, size and photos in your dashboard and decide what happens next.
+              </p>
+              <ul style={{ listStyle: "none", padding: 0, margin: "0 0 18px", display: "flex", flexDirection: "column", gap: 9 }}>
+                {["One address for every order", "Photos of every package on arrival", "Ship, consolidate or hold from your dashboard"].map((t) => (
+                  <li key={t} style={{ fontSize: 13.5, color: C.ink, display: "flex", alignItems: "center", gap: 9 }}>
+                    <span style={{ color: C.goldText, fontWeight: 900 }}>✓</span>{t}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/consolidation" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldText, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
+                How consolidation works →
+              </Link>
+            </div>
+            <AddressCard />
+          </div>
         </div>
       </section>
 
-      {/* ═══ 3. SHIPPING CALCULATOR ═══ */}
-      <div id="calculator">
-        <LandedCostCalculator />
-      </div>
-
-      {/*
-        ═══ 4. RECENT CBC SHIPMENTS — TEMPORARILY DISABLED ═══
-        This section is commented out on purpose. RECENT_SHIPMENTS (defined
-        near the top of this file) is still placeholder data, but the section
-        copy told visitors "only real, completed shipments are shown here" —
-        that's a direct contradiction and shouldn't ship live.
-
-        To re-enable: replace RECENT_SHIPMENTS with real completed shipments
-        (or wire it to a real API/DB call), then uncomment this block.
-
+      {/* ═══ 5. WORLDWIDE DESTINATIONS (by region, clickable) ═══ */}
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: C.ivory }}>
-        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: 34 }}>
-            <Eyebrow>Real Activity</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>Recent CBC Shipments</h2>
-            <p style={{ fontSize: 14, color: C.muted }}>See how CBC is helping customers ship from the UAE.</p>
+            <Eyebrow>Dubai to the World</Eyebrow>
+            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 10 }}>Where We Deliver</h2>
+            <p style={{ fontSize: 14, color: C.muted, maxWidth: 580, margin: "0 auto", lineHeight: 1.7 }}>
+              Africa is our specialist market. Routes marked ★ have instant rates. For every other country, tap it and we&apos;ll compare courier options and send you a quote before you pay.
+            </p>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 22 }}>
-            {RECENT_SHIPMENTS.map((s, i) => <ShipmentCard key={i} s={s} />)}
+          <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+            {REGIONS.map((r) => (
+              <div key={r.name}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2px", color: C.goldText, textTransform: "uppercase", marginBottom: 12 }}>{r.name}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                  {r.countries.map((d) => <FlagPill key={d.name} d={d} />)}
+                </div>
+              </div>
+            ))}
           </div>
-          <div style={{ textAlign: "center" }}>
-            <Link href="/login" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldText, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
-              Track a Shipment →
-            </Link>
-          </div>
-          <p style={{ fontSize: 11.5, color: C.muted, textAlign: "center", marginTop: 18 }}>
-            Only real, completed shipments are shown here. No customer names, phone numbers or addresses are ever displayed.
-          </p>
-        </div>
-      </section>
-      */}
-
-      {/* ═══ 5. NEW — CONSOLIDATION ═══ */}
-      <section style={{ padding: "76px clamp(16px, 4vw, 40px)", background: "#fff" }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 40 }}>
-            <Eyebrow>Why CBC</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.3rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>Shop Different Stores. Ship Together.</h2>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center", marginBottom: 4 }}>
-              <FlowNode icon="👗" label="Fashion Store" />
-              <FlowNode icon="💻" label="Electronics Store" />
-              <FlowNode icon="🛍️" label="Online Marketplace" />
+          <div style={{ marginTop: 30, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: "20px 24px", boxShadow: shadowSm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 300px", fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
+              <strong style={{ color: C.navy }}>Country not listed?</strong> We ship worldwide. Tell us the destination and package size and we&apos;ll send you a quote.
             </div>
-            <FlowArrow />
-            <FlowNode icon="🏢" label="Your CBC Dubai Address" dark />
-            <FlowArrow />
-            <FlowNode icon="📦" label="Consolidated Package" dark />
-            <FlowArrow />
-            <FlowNode icon="✈️" label="Delivered to You" dark />
-          </div>
-          <p style={{ fontSize: 15, color: C.muted, lineHeight: 1.7, maxWidth: 540, margin: "36px auto 16px", textAlign: "center" }}>
-            Send eligible purchases from different online stores to your CBC UAE address. Once they arrive, you can request consolidation before international shipping.
-          </p>
-          <div style={{ textAlign: "center" }}>
-            <Link href="/consolidation" style={{ fontSize: 13.5, fontWeight: 700, color: C.goldText, textDecoration: "none", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}>
-              Learn How Consolidation Works →
+            <Link href="/request-quote" style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "12px 22px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap" }}>
+              Request a quote →
             </Link>
           </div>
         </div>
       </section>
 
-      {/* ═══ 6. NEW — YOUR CBC DASHBOARD / PACKAGE CONTROL ═══ */}
-      <section style={{ padding: "76px clamp(16px, 4vw, 40px)", background: C.ivory }}>
-        <div style={{ maxWidth: 480, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 20 }}>
-            <Eyebrow>Your CBC Dashboard</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy }}>Your Package. You're in Control.</h2>
-          </div>
-          <p style={{ fontSize: 14, color: C.muted, textAlign: "center", lineHeight: 1.7, marginBottom: 26 }}>
-            Once your order arrives at CBC, see its weight, dimensions and package photos before deciding what to do next.
-          </p>
-
-          {/* Illustrative example package — not a real customer's shipment.
-              The three actions below are real, live dashboard functionality;
-              they link to /login so a visitor can see it for themselves. */}
-          <div style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 20, padding: 26, boxShadow: shadowMd }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 18 }}>
-              <div>
-                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: "1px", textTransform: "uppercase", marginBottom: 4 }}>Package</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: C.navy }}>CBC-1042</div>
-              </div>
-              <span style={{ fontSize: 12, fontWeight: 700, color: C.goldText, background: C.goldSoft, borderRadius: 99, padding: "6px 14px" }}>Ready to Ship</span>
-            </div>
-            <div style={{ display: "flex", gap: 24, marginBottom: 18 }}>
-              <div>
-                <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>Weight</div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.navy }}>2.4 kg</div>
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: C.muted, marginBottom: 2 }}>Dimensions</div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.navy }}>35 × 24 × 18 cm</div>
-              </div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 22 }}>
-              {[1, 2, 3].map((i) => (
-                <div key={i} style={{ width: 44, height: 44, borderRadius: 10, background: C.ivory, border: `1px dashed ${C.line}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📷</div>
-              ))}
-              <span style={{ fontSize: 12, color: C.muted, marginLeft: 4 }}>Package Photos</span>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <Link href="/login" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 13.5, padding: "12px", borderRadius: 10, textAlign: "center", textDecoration: "none" }}>Get Shipping Options</Link>
-              <Link href="/login" style={{ background: C.ivory, border: `1px solid ${C.line}`, color: C.navy, fontWeight: 700, fontSize: 13.5, padding: "12px", borderRadius: 10, textAlign: "center", textDecoration: "none" }}>Consolidate</Link>
-              <Link href="/login" style={{ background: "#fff", border: `1px solid ${C.line}`, color: C.muted, fontWeight: 700, fontSize: 13.5, padding: "12px", borderRadius: 10, textAlign: "center", textDecoration: "none" }}>Hold Package</Link>
-            </div>
-          </div>
-          <p style={{ fontSize: 13, color: C.muted, textAlign: "center", marginTop: 22, lineHeight: 1.7 }}>
-            Once your purchase reaches CBC, you'll be able to see your package details and decide what happens next.
-          </p>
-        </div>
-      </section>
-
-      {/* ═══ 7. SHOP WITHOUT BORDERS (was "Shop from UAE stores") ═══ */}
+      {/* ═══ 6. SHOP WITHOUT BORDERS (retailers + product sourcing) ═══ */}
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: "#fff" }}>
         <div style={{ maxWidth: 1120, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <Eyebrow>Shop Without Borders</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>Shop Online. We'll Handle the Rest.</h2>
+            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>Shop Online. We&apos;ll Handle the Rest.</h2>
             <p style={{ fontSize: 14, color: C.muted, maxWidth: 560, margin: "0 auto" }}>
-              Shop from eligible online stores that can deliver to your CBC Dubai address. From fashion and electronics to beauty, home and more — send your purchases to CBC and we'll handle the next step.
+              Shop from eligible online stores that can deliver to your CBC Dubai address. From fashion and electronics to beauty, home and more — send your purchases to CBC and we&apos;ll handle the next step.
             </p>
           </div>
           <div className="cats-4-grid">
             {CATEGORIES.map((s) => <CategoryCard key={s.name} icon={s.emoji} name={s.name} />)}
           </div>
-
           <p style={{ fontSize: 11.5, color: C.muted, textAlign: "center", maxWidth: 620, margin: "20px auto 0", lineHeight: 1.7 }}>
             Popular examples — not an exhaustive list. Retailer names shown are for reference only; CBC is not affiliated with or endorsed by these retailers, and delivery availability can vary or change.
           </p>
-
-          {/* Request an Item — visually distinct from the category grid above */}
           <div style={{
             marginTop: 34, background: `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})`,
             borderRadius: 20, padding: "clamp(24px, 4vw, 36px)", color: "#fff",
@@ -646,8 +556,8 @@ export default function HomePage() {
             <div style={{ display: "flex", alignItems: "center", gap: 16, flex: "1 1 320px" }}>
               <span style={{ fontSize: 30, flexShrink: 0 }}>🔎</span>
               <div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, marginBottom: 4 }}>Can't find what you're looking for?</div>
-                <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.6 }}>Tell us what you're looking for and we'll help you check available sourcing options.</div>
+                <div style={{ fontSize: 16.5, fontWeight: 800, marginBottom: 4 }}>Can&apos;t find what you&apos;re looking for?</div>
+                <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.6 }}>Tell us what you&apos;re looking for and we&apos;ll help you check available sourcing options.</div>
               </div>
             </div>
             <Link href="/request-item" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 24px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -657,71 +567,22 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══ 8. WHERE WE DELIVER ═══ */}
-      <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: C.ivory }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
-          <Eyebrow>Dubai to the World</Eyebrow>
-          <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.2rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 10 }}>Where We Deliver</h2>
-          <p style={{ fontSize: 14, color: C.muted, maxWidth: 560, margin: "0 auto 28px", lineHeight: 1.7 }}>
-            We ship to global destinations. Africa is one of our specialist markets — these routes have instant rates. For any other country, we'll send you a custom quote.
-          </p>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "2px", color: C.goldText, textTransform: "uppercase", marginBottom: 14 }}>Africa specialist routes</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
-            {FEATURED_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} featured />)}
-            {showAllCountries && MORE_COUNTRIES.map((d) => <FlagPill key={d.name} code={d.code} name={d.name} />)}
+      {/* ═══ 7. WHY CBC ═══ */}
+      <section style={{ padding: "64px clamp(16px, 4vw, 40px)", background: C.ivory }}>
+        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: 36 }}>
+            <Eyebrow>Why CBC</Eyebrow>
+            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy }}>You stay in control of every package</h2>
           </div>
-          <button
-            onClick={() => setShowAllCountries((v) => !v)}
-            style={{ marginTop: 22, background: "none", border: "none", color: C.goldText, fontWeight: 700, fontSize: 13, cursor: "pointer", borderBottom: `1px solid ${C.gold}88`, paddingBottom: 2 }}
-          >
-            {showAllCountries ? "Show fewer destinations ↑" : `View all destinations (+${MORE_COUNTRIES.length}) ↓`}
-          </button>
-          <div style={{ marginTop: 30, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: "22px 24px", boxShadow: shadowSm, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", maxWidth: 760, marginLeft: "auto", marginRight: "auto", textAlign: "left" }}>
-            <div style={{ flex: "1 1 300px" }}>
-              <div style={{ fontSize: 15.5, fontWeight: 800, color: C.navy, marginBottom: 4 }}>🌍 Shipping to Europe, Asia, the Americas or Australia?</div>
-              <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.6 }}>Tell us the destination and package size. We compare courier options and send you a quote — no payment until you approve it.</div>
-            </div>
-            <Link href="/request-quote" style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "12px 22px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap" }}>
-              Request a quote →
-            </Link>
+          <div className="trust-3-grid">
+            <TrustItem icon="📷" title="Photos of every package" desc="We photograph every parcel at our Dubai warehouse, so you see what arrived before you ship it." />
+            <TrustItem icon="📍" title="Track without login" desc="Follow your shipment step by step — and share the tracking link with family back home." />
+            <TrustItem icon="💬" title="Real WhatsApp support" desc="Talk to real people who know your route, in your language." />
           </div>
         </div>
       </section>
 
-      {/* ═══ 9. NEW — WHAT CAN I SHIP ═══ */}
-      <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: "#fff" }}>
-        <div style={{ maxWidth: 640, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 32 }}>
-            <Eyebrow>Good to know</Eyebrow>
-            <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.5rem, 3vw, 2.1rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy }}>Wondering if you can ship it?</h2>
-          </div>
-          <div className="ship-2-grid">
-            {SHIP_ITEMS.map((it) => <ShipRow key={it.name} item={it} />)}
-          </div>
-          <p style={{ fontSize: 12.5, color: C.muted, textAlign: "center", marginTop: 20, lineHeight: 1.7 }}>
-            * Some products are subject to airline, carrier, customs or destination-country restrictions.
-          </p>
-          <div style={{ textAlign: "center", marginTop: 18 }}>
-            <button
-              onClick={() => setChatOpen(true)}
-              style={{ background: C.navy, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 26px", borderRadius: 12, border: "none", cursor: "pointer" }}
-            >
-              Check an Item →
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ 10. TRUST ROW ═══ */}
-      <section style={{ padding: "60px clamp(16px, 4vw, 40px)", background: C.ivory }}>
-        <div className="trust-3-grid" style={{ maxWidth: 1000, margin: "0 auto" }}>
-          <TrustItem icon="📷" title="Photos of every package" desc="We photograph every parcel at our Dubai warehouse, so you see what arrived before you ship it." />
-          <TrustItem icon="📍" title="Track without login" desc="Follow your shipment step by step — and share the tracking link with family back home." />
-          <TrustItem icon="💬" title="Real WhatsApp support" desc="Talk to real people who know your route, in your language." />
-        </div>
-      </section>
-
-      {/* ═══ 11. REAL CUSTOMER REVIEWS ═══ */}
+      {/* ═══ 8. REAL CUSTOMER REVIEWS ═══ */}
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: "#fff" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <ReviewsSection />
@@ -730,7 +591,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══ 12. FAQ ═══ */}
+      {/* ═══ 9. FAQ ═══ */}
       <section style={{ padding: "72px clamp(16px, 4vw, 40px)", background: C.ivory }}>
         <div style={{ maxWidth: 740, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: 40 }}>
@@ -739,19 +600,19 @@ export default function HomePage() {
             <p style={{ fontSize: 14, color: C.muted }}>Everything you need to know before you start shipping.</p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and getting your UAE address is free. You only pay when you actually ship a package." />
+            <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and getting your UAE address is free. When you ship, you pay the international shipping cost plus any applicable handling or optional service fees, such as consolidation. You see the full cost before you pay." />
             <FAQItem q="Which countries can I ship to?" a="We ship from the UAE to destinations worldwide. Popular routes such as Ethiopia, Kenya, Nigeria, Uganda and Ghana have instant rates. For other countries, we compare available couriers and send you a custom quote before you pay." />
+            <FAQItem q="Can I send a parcel without shopping online?" a="Yes. If you're in the UAE and need to send something abroad, request a quote with the destination and package details. We'll check available courier options and come back to you with a price before anything is booked." />
+            <FAQItem q="What can I ship?" a="Clothing, shoes, toys and most home items ship without issue. Phones, laptops, cosmetics and anything with batteries can face airline, carrier, customs or destination-country restrictions, so check before you buy. See our prohibited items page, or ask us on WhatsApp about a specific item." />
             <FAQItem q="Can I see photos of my packages?" a="Yes. We photograph every parcel that arrives at our warehouse so you can check contents and condition before you choose to ship." />
-            <FAQItem
-  q="Can I combine multiple orders?"
-  a="Yes. Eligible packages can be consolidated into one shipment before international shipping. Consolidation can make multiple orders easier to manage, but final shipping cost depends on the combined package's weight, dimensions, destination and available carrier options."
-/>
+            <FAQItem q="Can I combine multiple orders?" a="Yes. Eligible packages can be consolidated into one shipment before international shipping. Final shipping cost depends on the combined package's weight, dimensions, destination and available carrier options." />
+            <FAQItem q="Who pays customs duty?" a="Import duty and taxes are set by the destination country. Use the calculator above for an estimate; the final amount is decided by customs. Ask us if you're unsure how duty works for your route." />
             <FAQItem q="How long does shipping take?" a="Delivery time depends on your destination and the shipping option you choose. Use the calculator above for an estimate for your specific route, or ask us on WhatsApp." />
           </div>
         </div>
       </section>
 
-      {/* ═══ 13. FINAL CTA ═══ */}
+      {/* ═══ 10. FINAL CTA ═══ */}
       <section style={{ margin: "0 clamp(16px, 4vw, 40px) 80px" }}>
         <div style={{
           maxWidth: 1100, margin: "0 auto",
@@ -790,21 +651,21 @@ export default function HomePage() {
 
         .hero-grid      { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; }
         .addr-grid      { display: grid; grid-template-columns: 1fr 0.85fr; gap: 48px; }
+        .svc-3-grid     { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
         .steps-5-grid   { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; position: relative; }
         .cats-4-grid    { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
         .trust-3-grid   { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
-        .ship-2-grid    { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 
         @media (max-width: 860px) {
           .hero-grid { grid-template-columns: 1fr; gap: 40px; }
           .addr-grid { grid-template-columns: 1fr; gap: 32px; }
+          .svc-3-grid { grid-template-columns: 1fr; gap: 16px; }
         }
         @media (max-width: 640px) {
           .steps-5-grid    { grid-template-columns: 1fr; gap: 32px; }
           .steps-connector { display: none !important; }
           .cats-4-grid     { grid-template-columns: repeat(2, 1fr); }
           .trust-3-grid    { grid-template-columns: 1fr; gap: 22px; }
-          .ship-2-grid     { grid-template-columns: 1fr; }
           h1, h2, h3 { word-break: keep-all; hyphens: none; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
