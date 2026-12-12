@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -11,10 +11,24 @@ type Msg =
 export default function CheckEmailPage() {
   const router = useRouter();
 
-  const email =
-    typeof router.query.email === "string"
-      ? router.query.email
-      : "";
+  // The email comes from sessionStorage (set by signup) so it never appears in the
+  // URL / analytics. Older links with ?email= still work: we read it, store it and
+  // strip it from the address bar.
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const q = typeof router.query.email === "string" ? router.query.email : "";
+    let stored = "";
+    try {
+      if (q) sessionStorage.setItem("cbc_verify_email", q);
+      stored = sessionStorage.getItem("cbc_verify_email") || "";
+    } catch {
+      /* storage unavailable */
+    }
+    setEmail(q || stored);
+    if (q) router.replace("/check-email", undefined, { shallow: true });
+  }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);

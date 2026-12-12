@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -9,6 +10,7 @@ export default function VerifyEmailPage() {
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
+    if (!router.isReady) return; // query is empty on first render
     const token = (router.query.token as string) || "";
     if (!token) {
       setState("err");
@@ -22,6 +24,7 @@ export default function VerifyEmailPage() {
         const data = await r.json();
         if (r.ok && data.ok) {
           setState("ok");
+          trackEvent("email_verified");
         } else {
           setState("err");
           setMsg(data?.error || "Verification failed.");
@@ -29,9 +32,12 @@ export default function VerifyEmailPage() {
       } catch {
         setState("err");
         setMsg("Network error.");
+      } finally {
+        // Keep the one-time token out of the address bar / analytics page URLs.
+        router.replace("/verify-email", undefined, { shallow: true });
       }
     })();
-  }, [router.query.token]);
+  }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main className="wrap">

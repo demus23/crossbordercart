@@ -331,13 +331,20 @@ export default function SignupPage() {
         They must verify email.
       */
 
-      trackEvent("sign_up", { method: "email" });
+      trackEvent("sign_up", {
+        method: "email",
+        shipping_country: countryCodeByName(form.country) || "unknown",
+      });
 
-      await router.push(
-        `/check-email?email=${encodeURIComponent(
-          normalizedEmail
-        )}`
-      );
+      // Keep the email out of the URL (GA4 records page URLs). check-email.tsx
+      // reads it from sessionStorage instead.
+      try {
+        sessionStorage.setItem("cbc_verify_email", normalizedEmail);
+      } catch {
+        /* private mode etc. — check-email still works, just without the address shown */
+      }
+
+      await router.push("/check-email");
     } catch (
       error
     ) {
@@ -830,23 +837,21 @@ export default function SignupPage() {
                 </label>
               </div>
 
-              {/* OPTIONAL DELIVERY ADDRESS */}
+              {/* OPTIONAL DELIVERY ADDRESS — collapsed so signup stays short */}
 
-              <div className="sdiv">
-                <div className="dl" />
-
-                <div className="dlb">
-                  📍 First
-                  delivery
-                  address{" "}
-
-                  <span>
-                    Optional
-                  </span>
-                </div>
-
-                <div className="dl" />
-              </div>
+              <details className="addrMore" style={{ margin: "6px 0 14px" }}>
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  padding: "10px 0",
+                  listStylePosition: "inside",
+                }}
+              >
+                📍 Add a delivery address{" "}
+                <span style={{ fontWeight: 500, opacity: 0.75 }}>(optional)</span>
+              </summary>
 
               <p className="addressHelp">
                 You can add
@@ -982,6 +987,7 @@ export default function SignupPage() {
                   />
                 </label>
               </div>
+              </details>
 
               <button
                 className="cta-primary"
