@@ -117,7 +117,7 @@ export default function CheckEmailPage() {
           </p>
 
           {email && (
-            <div className="emailBox">
+            <div className="emailBox" data-clarity-mask="true">
               {email}
             </div>
           )}
@@ -172,7 +172,7 @@ export default function CheckEmailPage() {
             type="button"
             className="secondaryButton"
             onClick={resendVerification}
-            disabled={loading}
+            disabled={loading || !email}
           >
             {loading
               ? "Sending…"
