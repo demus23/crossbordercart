@@ -12,6 +12,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { trackEvent } from "@/lib/analytics";
+import Turnstile, { resetTurnstile } from "@/components/Turnstile";
 
 import { countries, popularCountries, countryCodeByName } from "@/utils/countries";
 import { citiesFor, dialCode } from "@/lib/cities";
@@ -160,6 +161,11 @@ export default function SignupPage() {
   ) {
     e.preventDefault();
 
+    // Anti-spam fields that live outside React state (Turnstile token + honeypot).
+    const fd = new FormData(e.currentTarget as HTMLFormElement);
+    const turnstileToken = String(fd.get("cf-turnstile-response") || "");
+    const company_website = String(fd.get("company_website") || "");
+
     setMsg(null);
 
     const normalizedEmail =
@@ -283,6 +289,9 @@ export default function SignupPage() {
 
         postalCode:
           form.postalCode.trim(),
+
+        turnstileToken,
+        company_website,
       };
 
       const res =
@@ -312,6 +321,7 @@ export default function SignupPage() {
           );
 
       if (!res.ok) {
+        resetTurnstile(); // tokens are single-use
         setMsg({
           type: "error",
 
@@ -353,6 +363,7 @@ export default function SignupPage() {
         error
       );
 
+      resetTurnstile();
       setMsg({
         type: "error",
 
@@ -988,6 +999,18 @@ export default function SignupPage() {
                 </label>
               </div>
               </details>
+
+              {/* Honeypot: hidden from people, bots fill it in. */}
+              <input
+                type="text"
+                name="company_website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }}
+              />
+
+              <Turnstile />
 
               <button
                 className="cta-primary"

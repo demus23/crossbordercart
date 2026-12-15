@@ -15,6 +15,26 @@ import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import { countries } from "@/utils/countries";
 import { trackEvent } from "@/lib/analytics";
+import Turnstile, { resetTurnstile } from "@/components/Turnstile";
+
+// Kept in sync with isEmailOrPhone() in lib/security.ts (server re-checks).
+function isEmailOrPhone(contact: string) {
+  const c = contact.trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c)) return true;
+  return /^\+?\d{7,15}$/.test(c.replace(/[\s\-().]/g, ""));
+}
+
+function validate(f: FormState): string | null {
+  if (f.description.trim().length < 3) return "Please describe what you're looking for (at least 3 characters).";
+  if (f.name.trim().length < 3) return "Please enter your name (at least 3 characters).";
+  if (!f.country) return "Please choose your destination country.";
+  if (!isEmailOrPhone(f.contact)) return "Please enter a valid email address or WhatsApp number (with country code).";
+  if (f.productLink.trim() && !/^https?:\/\/\S+\.\S+/i.test(f.productLink.trim())) return "Product link should start with https://";
+  if (f.brandModel.trim() && f.brandModel.trim().length < 2) return "Brand / model looks too short.";
+  const q = Number(f.quantity);
+  if (!Number.isInteger(q) || q < 1 || q > 999) return "Quantity should be between 1 and 999.";
+  return null;
+}
 
 const C = {
   navy: "#0F2340",
@@ -58,26 +78,38 @@ export default function RequestItemPage() {
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
   }
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!form.description.trim() || !form.country || !form.name.trim() || !form.contact.trim()) {
+    const problem = validate(form);
+    if (problem) {
       setStatus("error");
-      setErrorMsg("Please fill in what you're looking for, your destination country, name, and a way to reach you.");
+      setErrorMsg(problem);
       return;
     }
+    // Anti-spam fields that live outside React state.
+    const fd = new FormData(e.currentTarget);
     setStatus("submitting");
     try {
       const body = new FormData();
       Object.entries(form).forEach(([k, v]) => body.append(k, v));
       if (photo) body.append("photo", photo);
+      body.append("cf-turnstile-response", String(fd.get("cf-turnstile-response") || ""));
+      body.append("company_website", String(fd.get("company_website") || ""));
 
       const res = await fetch("/api/request-item", { method: "POST", body });
-      if (!res.ok) throw new Error("Request failed");
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        resetTurnstile(); // tokens are single-use
+        setStatus("error");
+        setErrorMsg(d?.error || "Something went wrong submitting your request. Please try again, or reach us on WhatsApp instead.");
+        return;
+      }
       trackEvent("item_request_submitted", { country: form.country });
       setStatus("success");
       setForm(initialForm);
       setPhoto(null);
     } catch {
+      resetTurnstile();
       setStatus("error");
       setErrorMsg("Something went wrong submitting your request. Please try again, or reach us on WhatsApp instead.");
     }
@@ -113,7 +145,7 @@ export default function RequestItemPage() {
 
       <section style={{ padding: "0 clamp(16px, 4vw, 40px) 70px" }}>
         <div style={{ maxWidth: 620, margin: "0 auto" }}>
-          <form onSubmit={onSubmit} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 22, padding: "clamp(24px, 4vw, 36px)", boxShadow: shadowMd, display: "grid", gap: 18 }}>
+          <form onSubmit={onSubmit} style={{ position: "relative", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 22, padding: "clamp(24px, 4vw, 36px)", boxShadow: shadowMd, display: "grid", gap: 18 }}>
 
             <div>
               <label style={labelStyle}>What are you looking for? <span style={{ color: C.goldDark }}>*</span></label>
@@ -176,6 +208,18 @@ export default function RequestItemPage() {
                 <input name="contact" value={form.contact} onChange={onChange} required placeholder="How should we reach you?" style={inputStyle} />
               </div>
             </div>
+
+            {/* Honeypot: hidden from people, bots fill it in. */}
+            <input
+              type="text"
+              name="company_website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }}
+            />
+
+            <Turnstile />
 
             <button
               type="submit"

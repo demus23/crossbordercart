@@ -21,6 +21,19 @@ import {
 
 import disposableDomains from "disposable-email-domains";
 
+import {
+  clientIp,
+  honeypotFilled,
+  HONEYPOT_FIELD,
+  isRateLimited,
+  recordHit,
+  sameMailboxRegex,
+  verifyTurnstile,
+} from "@/lib/security";
+
+// Anti-spam limits (per IP): 3 accounts and 20 attempts per 10 minutes.
+const TEN_MIN = 10 * 60 * 1000;
+
 const disposableSet =
   new Set(
     disposableDomains.map(
@@ -103,6 +116,33 @@ export default async function handler(
 
   try {
     await dbConnect();
+
+    /*
+      Anti-spam: honeypot, rate limit, Turnstile
+    */
+
+    const ip = clientIp(req);
+    const body = (req.body || {}) as Record<string, unknown>;
+
+    if (honeypotFilled(body[HONEYPOT_FIELD])) {
+      return res.status(400).json({ error: "Unable to create account." });
+    }
+
+    if (
+      (await isRateLimited("signup", ip, 3, TEN_MIN)) ||
+      (await isRateLimited("signup-attempt", ip, 20, TEN_MIN))
+    ) {
+      return res.status(429).json({
+        error: "Too many signups from this connection. Please try again in 10 minutes.",
+      });
+    }
+    await recordHit("signup-attempt", ip);
+
+    if (!(await verifyTurnstile(body.turnstileToken, ip))) {
+      return res.status(400).json({
+        error: "Security check failed. Please refresh the page and try again.",
+      });
+    }
 
     const {
       firstName,
@@ -267,11 +307,15 @@ export default async function handler(
       Existing account
     */
 
+    // Same mailbox = same person: name+shop@x.com and name@x.com (and Gmail
+    // dot variants) can't open separate accounts.
     const existing =
       await UserModel.findOne(
         {
           email:
-            normalizedEmail,
+            sameMailboxRegex(
+              normalizedEmail
+            ),
         }
       );
 
@@ -282,7 +326,7 @@ export default async function handler(
         .status(409)
         .json({
           error:
-            "Email already registered.",
+            "An account already exists for this email address. Please log in instead.",
         });
     }
 
@@ -419,6 +463,8 @@ export default async function handler(
             : {}),
         }
       );
+
+    await recordHit("signup", ip);
 
     /*
       Generate verification token

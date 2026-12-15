@@ -7,6 +7,19 @@ import formidable from "formidable";
 import fs from "fs";
 import { Resend } from "resend";
 import { getTransporter } from "@/lib/email/nodemailer";
+import { countries } from "@/utils/countries";
+import {
+  clientIp,
+  honeypotFilled,
+  HONEYPOT_FIELD,
+  isEmailOrPhone,
+  isRateLimited,
+  recordHit,
+  verifyTurnstile,
+} from "@/lib/security";
+
+const TEN_MIN = 10 * 60 * 1000;
+const COUNTRY_NAMES = new Set((countries as { name: string }[]).map((c) => c.name));
 
 export const config = { api: { bodyParser: false } };
 
@@ -50,6 +63,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ ok: false, error: "Method Not Allowed" });
   }
 
+  const ip = clientIp(req);
+  if (
+    (await isRateLimited("item-request", ip, 3, TEN_MIN)) ||
+    (await isRateLimited("item-request-attempt", ip, 20, TEN_MIN))
+  ) {
+    return res.status(429).json({ ok: false, error: "Too many requests. Please try again in 10 minutes or message us on WhatsApp." });
+  }
+  await recordHit("item-request-attempt", ip);
+
   let fields: Record<string, unknown>;
   let files: Record<string, unknown>;
   try {
@@ -60,9 +82,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const data = Object.fromEntries(FIELDS.map((k) => [k, first(fields[k])])) as Record<(typeof FIELDS)[number], string>;
 
-  if (!data.description || !data.country || !data.name || !data.contact) {
-    return res.status(400).json({ ok: false, error: "Description, country, name and contact are required." });
+  if (honeypotFilled(fields[HONEYPOT_FIELD])) {
+    return res.status(400).json({ ok: false, error: "Couldn't send your request" });
   }
+  if (!(await verifyTurnstile(fields["cf-turnstile-response"], ip))) {
+    return res.status(400).json({ ok: false, error: "Security check failed. Please refresh the page and try again." });
+  }
+
+  // Validation (mirrors pages/request-item.tsx)
+  const qty = Number(data.quantity || "1");
+  const invalid =
+    data.description.length < 3 ? "Please describe what you're looking for (at least 3 characters)." :
+    data.name.length < 3 ? "Please enter your name (at least 3 characters)." :
+    !COUNTRY_NAMES.has(data.country) ? "Please choose your destination country from the list." :
+    !isEmailOrPhone(data.contact) ? "Please enter a valid email address or WhatsApp number." :
+    data.productLink && !/^https?:\/\/\S+\.\S+/i.test(data.productLink) ? "Product link should start with https://" :
+    !Number.isInteger(qty) || qty < 1 || qty > 999 ? "Quantity should be between 1 and 999." :
+    null;
+  if (invalid) return res.status(400).json({ ok: false, error: invalid });
 
   // Optional photo attachment (images only)
   const photoFile = (Array.isArray(files.photo) ? files.photo[0] : files.photo) as UploadedFile | undefined;
@@ -115,6 +152,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ...(attachment ? { attachments: [attachment] } : {}),
       });
     }
+    await recordHit("item-request", ip);
     return res.status(200).json({ ok: true });
   } catch (e) {
     console.error("[request-item] email failed:", (e as Error).message);
