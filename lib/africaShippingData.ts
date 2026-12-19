@@ -7,7 +7,12 @@
 // wholesale rate. Delivery-time ranges are typical for the service type; confirm
 // against your live carrier agreements before publishing.
 
-export type Region = "East Africa" | "West Africa" | "Southern Africa" | "North Africa" | "Horn of Africa";
+export type Region =
+  | "East Africa" | "West Africa" | "Southern Africa" | "North Africa" | "Horn of Africa"
+  | "Middle East" | "Asia" | "Europe" | "Americas";
+
+export const AFRICA_REGIONS: Region[] = ["East Africa", "Horn of Africa", "West Africa", "Southern Africa", "North Africa"];
+export const WORLD_REGIONS: Region[] = ["Middle East", "Asia", "Europe", "Americas"];
 
 export interface FAQItem {
   q: string;
@@ -16,8 +21,10 @@ export interface FAQItem {
 
 export interface CountryShippingInfo {
   slug: string;
+  code?: string; // ISO-2, for flag images and quote links (see countryCode())
   name: string;
   region: Region;
+  quoteOnly?: boolean; // no instant rates: price comes from a personalised quote
   flagEmoji: string;
   aramexZone: number;
   express: {
@@ -287,7 +294,164 @@ export const africaShippingData: CountryShippingInfo[] = [
     metaTitle: "Ship to Zambia from UAE | Express & Economy Rates — CrossBorderCart",
     metaDescription: "Send parcels from the UAE to Zambia, including Lusaka. Tracked express and economy shipping options.",
   },
+  // ---------- WORLDWIDE (quote-based: no instant rates yet) ----------
+  // Customs notes checked against official sources in Dec 2026. Rules for low-value
+  // imports are changing in several of these countries — review every few months.
+  {
+    slug: "saudi-arabia",
+    code: "SA",
+    name: "Saudi Arabia",
+    region: "Middle East",
+    flagEmoji: "🇸🇦",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Send parcels and UAE shopping from Dubai to Riyadh, Jeddah, Dammam and across Saudi Arabia, with tracking.",
+    popularItems: ["Fashion & abayas", "Perfumes & cosmetics", "Electronics", "Gifts"],
+    customsNotes: [
+      "Personal shipments with a total value under SAR 1,000 (goods, shipping and insurance) are exempt from customs duty.",
+      "VAT is generally charged on imported goods, and a small customs processing fee may apply.",
+      "Cosmetics, supplements and food can face extra checks — tell us what's inside before we ship.",
+    ],
+    faqs: [
+      { q: "Do I pay customs duty on a parcel to Saudi Arabia?", a: "Personal shipments under SAR 1,000 in total value are usually duty-free, but VAT may still apply. Above that, duty depends on the type of goods." },
+      { q: "How do I get a price?", a: "Request a quote with the weight and size of your parcel. We compare courier options and send you a price before anything is booked." },
+    ],
+    metaTitle: "Ship to Saudi Arabia from UAE | Parcels & Shopping — Cross Border Cart",
+    metaDescription: "Send parcels and UAE online shopping from Dubai to Saudi Arabia with tracking. Personalised courier quotes for Riyadh, Jeddah, Dammam and nationwide.",
+  },
+  {
+    slug: "india",
+    code: "IN",
+    name: "India",
+    region: "Asia",
+    flagEmoji: "🇮🇳",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Ship from the UAE to Mumbai, Delhi, Kerala and across India — for families, students and small businesses.",
+    popularItems: ["Clothing", "Electronics", "Documents", "Gifts for family"],
+    customsNotes: [
+      "Personal imports by courier or post are charged a high combined rate of customs duty, surcharge and IGST — check the cost before you buy expensive items.",
+      "Parcels declared as gifts get extra scrutiny, and some courier terminals have stopped clearing them.",
+      "The receiver must provide KYC documents for courier imports.",
+    ],
+    faqs: [
+      { q: "Why is duty on parcels to India so high?", a: "India charges basic customs duty, a social welfare surcharge and IGST together on personal imports. We'll tell you what to expect before you ship." },
+      { q: "What documents does the receiver need?", a: "Indian customs requires KYC details from the receiver for courier imports. We'll tell you what's needed for your shipment." },
+    ],
+    metaTitle: "Ship to India from UAE | Courier Quotes — Cross Border Cart",
+    metaDescription: "Send parcels from Dubai to India with tracking. Personalised courier quotes for Mumbai, Delhi, Kerala and all of India, with customs guidance.",
+  },
+  {
+    slug: "japan",
+    code: "JP",
+    name: "Japan",
+    region: "Asia",
+    flagEmoji: "🇯🇵",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Get UAE products — perfumes, dates, fashion and more — shipped from Dubai to Tokyo, Osaka and all of Japan.",
+    popularItems: ["Perfumes & oud", "Dates & sweets", "Fashion", "Gifts"],
+    customsNotes: [
+      "Goods with a total customs value of ¥10,000 or less are currently exempt from customs duty and consumption tax.",
+      "Above that, 10% consumption tax plus any customs duty applies. Japan is planning to remove the low-value exemption for online purchases.",
+      "Food items may need extra checks — tell us what's inside before we ship.",
+    ],
+    faqs: [
+      { q: "Will I pay tax on a parcel to Japan?", a: "Low-value parcels are currently exempt. Larger shipments pay consumption tax and, for some goods, customs duty. We'll guide you before you ship." },
+      { q: "How do I get a price?", a: "Request a quote with your parcel's weight and size. We compare courier options and send you a price before anything is booked." },
+    ],
+    metaTitle: "Ship to Japan from UAE | Parcels & Shopping — Cross Border Cart",
+    metaDescription: "Ship UAE products and parcels from Dubai to Japan with tracking. Personalised courier quotes for Tokyo, Osaka and nationwide.",
+  },
+  {
+    slug: "united-kingdom",
+    code: "GB",
+    name: "United Kingdom",
+    region: "Europe",
+    flagEmoji: "🇬🇧",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Ship from the UAE to London, Manchester, Birmingham and anywhere in the UK, with full tracking.",
+    popularItems: ["Fashion & modest wear", "Perfumes", "Gifts", "Documents"],
+    customsNotes: [
+      "Import VAT is charged on goods sent to the UK from abroad, whatever their value.",
+      "Customs duty applies to goods worth more than £135, and to excise goods such as alcohol and tobacco. The UK has announced that the £135 relief will end by 2028.",
+      "The delivery company may charge a handling fee to collect VAT or duty.",
+    ],
+    faqs: [
+      { q: "Will the receiver pay VAT in the UK?", a: "Usually yes. Import VAT applies to goods from outside the UK, and duty applies above £135. The courier collects it before delivery." },
+      { q: "How do I get a price?", a: "Request a quote with your parcel's weight and size. We compare courier options and send you a price before anything is booked." },
+    ],
+    metaTitle: "Ship to UK from UAE | Parcels & Shopping — Cross Border Cart",
+    metaDescription: "Send parcels and UAE shopping from Dubai to the United Kingdom with tracking. Personalised courier quotes and clear UK VAT and duty guidance.",
+  },
+  {
+    slug: "switzerland",
+    code: "CH",
+    name: "Switzerland",
+    region: "Europe",
+    flagEmoji: "🇨🇭",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Ship from the UAE to Zurich, Geneva, Basel and across Switzerland, with tracking.",
+    popularItems: ["Perfumes & oud", "Fashion", "Gifts", "Documents"],
+    customsNotes: [
+      "Swiss VAT (8.1% standard rate) is charged on imports, including shipping costs. It isn't collected when the amount due is under CHF 5.",
+      "Customs duties under CHF 5 are also not collected.",
+      "The courier usually adds a customs clearance fee when VAT or duty is due.",
+    ],
+    faqs: [
+      { q: "Will the receiver pay VAT in Switzerland?", a: "Only if the VAT due is CHF 5 or more — roughly a goods-plus-shipping value above CHF 62 at the standard rate. The courier collects it, plus a clearance fee." },
+      { q: "How do I get a price?", a: "Request a quote with your parcel's weight and size. We compare courier options and send you a price before anything is booked." },
+    ],
+    metaTitle: "Ship to Switzerland from UAE | Parcels — Cross Border Cart",
+    metaDescription: "Send parcels from Dubai to Switzerland with tracking. Personalised courier quotes for Zurich, Geneva, Basel and nationwide, with Swiss VAT guidance.",
+  },
+  {
+    slug: "united-states",
+    code: "US",
+    name: "United States",
+    region: "Americas",
+    flagEmoji: "🇺🇸",
+    aramexZone: 0,
+    quoteOnly: true,
+    express: { days: "Confirmed in your quote", priceFromAED: null },
+    economy: { days: "Confirmed in your quote", priceFromAED: null },
+    heroBlurb: "Ship from the UAE to New York, Texas, California and every US state, with tracking.",
+    popularItems: ["Perfumes & oud", "Fashion & modest wear", "Gifts", "Documents"],
+    customsNotes: [
+      "The US has suspended its duty-free allowance for low-value parcels, so duties can apply to shipments of any value.",
+      "The courier handles customs entry and may charge the receiver duties and fees before delivery.",
+      "Food, cosmetics and items with batteries can face extra checks — tell us what's inside before we ship.",
+    ],
+    faqs: [
+      { q: "Do small parcels to the US still enter duty-free?", a: "No. The US duty-free allowance for low-value shipments is suspended, so duty may apply whatever the value. We'll guide you before you ship." },
+      { q: "How do I get a price?", a: "Request a quote with your parcel's weight and size. We compare courier options and send you a price before anything is booked." },
+    ],
+    metaTitle: "Ship to USA from UAE | Parcels & Shopping — Cross Border Cart",
+    metaDescription: "Send parcels and UAE shopping from Dubai to the United States with tracking. Personalised courier quotes and up-to-date US customs guidance.",
+  },
 ];
+
+const SLUG_CODES: Record<string, string> = {
+  kenya: "KE", uganda: "UG", tanzania: "TZ", rwanda: "RW", ethiopia: "ET", somalia: "SO",
+  nigeria: "NG", ghana: "GH", "south-africa": "ZA", egypt: "EG", morocco: "MA", zambia: "ZM",
+};
+
+/** ISO-2 code for a destination (for flag images and quote links). */
+export function countryCode(c: CountryShippingInfo): string {
+  return (c.code || SLUG_CODES[c.slug] || "").toUpperCase();
+}
 
 export function getCountryBySlug(slug: string): CountryShippingInfo | undefined {
   return africaShippingData.find((c) => c.slug === slug);

@@ -1,41 +1,32 @@
-// pages/ship-to/[country].tsx
-//
-// Statically generated country landing page for SEO.
-// Follows the same pattern as pages/track/[id].tsx (SSR/SSG, no login required).
-//
-// Design tokens match the existing CrossBorderCart system:
-//   navy:      #0B1220
-//   teal:      #0ea5a2
-//   mint:      #00E5A0
-//   teal-dark: #0b3f3e
-//   light-bg:  #f6fbfb
-
+// pages/ship-to/[country].tsx — statically generated destination page (SEO).
+// Content comes from lib/africaShippingData.ts. African routes show express/economy with
+// instant estimates in the calculator; worldwide routes (quoteOnly) link to a personalised quote.
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import Head from "next/head";
 import Link from "next/link";
 import { useState } from "react";
-import {
-  africaShippingData,
-  getAllCountrySlugs,
-  getCountryBySlug,
-  CountryShippingInfo,
-} from "../../lib/africaShippingData";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import { countryCode, getAllCountrySlugs, getCountryBySlug, CountryShippingInfo } from "../../lib/africaShippingData";
 
 interface Props {
   country: CountryShippingInfo;
+  code: string;
 }
 
-const WHATSAPP_NUMBER = "971500000000"; // TODO: replace with your real WhatsApp business number
+const C = {
+  navy: "#0F2340", navyDeep: "#081527", gold: "#C9A227", goldDark: "#A8841A", goldText: "#7A5E0F",
+  goldSoft: "#F3E7C9", ivory: "#FBF8F2", ink: "#1C2436", muted: "#68707F", line: "#EAE3D2",
+};
+const WHATSAPP = "971525350353";
 
-const CountryPage: NextPage<Props> = ({ country }) => {
+const CountryPage: NextPage<Props> = ({ country, code }) => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-
   const canonicalUrl = `https://crossbordercart.com/ship-to/${country.slug}`;
-  const waLink = `https://wa.me/${+971525350353}?text=${encodeURIComponent(
-    `Hi! I'd like a shipping quote from UAE to ${country.name}.`
-  )}`;
+  const waLink = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hi! I'd like a shipping quote from the UAE to ${country.name}.`)}`;
+  const quoteLink = `/request-quote?country=${code}`;
+  const quoteOnly = !!country.quoteOnly;
 
-  // schema.org structured data: Service + FAQPage
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -43,30 +34,21 @@ const CountryPage: NextPage<Props> = ({ country }) => {
         "@type": "Service",
         serviceType: "Package forwarding and courier delivery",
         name: `UAE to ${country.name} Shipping`,
-        areaServed: {
-          "@type": "Country",
-          name: country.name,
-        },
-        provider: {
-          "@type": "Organization",
-          name: "CrossBorderCart",
-          url: "https://crossbordercart.com",
-        },
+        areaServed: { "@type": "Country", name: country.name },
+        provider: { "@type": "Organization", name: "Cross Border Cart", url: "https://crossbordercart.com" },
         description: country.metaDescription,
       },
       {
         "@type": "FAQPage",
-        mainEntity: country.faqs.map((f) => ({
-          "@type": "Question",
-          name: f.q,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: f.a,
-          },
-        })),
+        mainEntity: country.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
       },
     ],
   };
+
+  const h2: React.CSSProperties = { fontSize: "clamp(1.3rem, 2.6vw, 1.6rem)", fontWeight: 900, color: C.navy, margin: "0 0 18px" };
+  const section: React.CSSProperties = { maxWidth: 820, margin: "0 auto", padding: "40px 20px 0" };
+  const card: React.CSSProperties = { background: "#fff", border: `1px solid ${C.line}`, borderRadius: 18, padding: 24, boxShadow: "0 4px 14px -8px rgba(15,35,64,0.14)" };
+  const badge = (bg: string, fg: string): React.CSSProperties => ({ display: "inline-block", fontSize: 11.5, fontWeight: 800, letterSpacing: "1px", textTransform: "uppercase", padding: "5px 12px", borderRadius: 99, background: bg, color: fg, marginBottom: 12 });
 
   return (
     <>
@@ -78,330 +60,147 @@ const CountryPage: NextPage<Props> = ({ country }) => {
         <meta property="og:description" content={country.metaDescription} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={canonicalUrl} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </Head>
 
-      <main className="page">
-        {/* HERO */}
-        <section className="hero">
-          <div className="heroInner">
-            <p className="eyebrow">
-              <Link href="/ship-to">All destinations</Link> / {country.region}
-            </p>
-            <h1>
-              <span className="flag">{country.flagEmoji}</span> Ship to {country.name} from the UAE
-            </h1>
-            <p className="heroBlurb">{country.heroBlurb}</p>
-            <div className="heroCtas">
-              <a href={waLink} target="_blank" rel="noopener noreferrer" className="btnPrimary">
-                Get a quote on WhatsApp
-              </a>
-              <Link href="/#calculator" className="btnGhost">
-                Use shipping calculator
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* PRICING TIERS */}
-        <section className="section">
-          <h2>Choose your service</h2>
-          <div className="tierGrid">
-            <div className="card">
-              <span className="tierBadge express">Express</span>
-              <p className="tierDays">{country.express.days}</p>
-              <p className="tierPrice">
-                {country.express.priceFromAED != null
-                  ? `From AED ${country.express.priceFromAED}`
-                  : "Get an instant quote"}
-              </p>
-              <p className="tierDesc">
-                Fastest option. Best for urgent documents, business shipments and time-sensitive items.
-              </p>
-            </div>
-            <div className="card">
-              <span className="tierBadge economy">Economy</span>
-              <p className="tierDays">{country.economy.days}</p>
-              <p className="tierPrice">
-                {country.economy.priceFromAED != null
-                  ? `From AED ${country.economy.priceFromAED}`
-                  : "Get an instant quote"}
-              </p>
-              <p className="tierDesc">
-                Budget-friendly option for non-urgent items. A fraction of the cost of express.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* WHAT PEOPLE SHIP */}
-        <section className="section">
-          <h2>What people commonly ship to {country.name}</h2>
-          <ul className="chipList">
-            {country.popularItems.map((item) => (
-              <li key={item} className="chip">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* CUSTOMS NOTES */}
-        <section className="section">
-          <h2>Customs &amp; delivery notes for {country.name}</h2>
-          <ul className="notesList">
-            {country.customsNotes.map((note, i) => (
-              <li key={i}>{note}</li>
-            ))}
-          </ul>
-          <p className="disclaimer">
-            Customs rules change periodically — this is general guidance, not a guarantee of duty-free
-            clearance. We'll confirm anything specific to your shipment before it ships.
-          </p>
-        </section>
-
-        {/* FAQ */}
-        <section className="section">
-          <h2>Frequently asked questions</h2>
-          <div className="faqList">
-            {country.faqs.map((f, i) => (
-              <div className="faqItem" key={i}>
-                <button
-                  className="faqQuestion"
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  aria-expanded={openFaq === i}
-                >
-                  {f.q}
-                  <span className="faqIcon">{openFaq === i ? "−" : "+"}</span>
-                </button>
-                {openFaq === i && <p className="faqAnswer">{f.a}</p>}
+      <div style={{ background: C.ivory, minHeight: "100vh", fontFamily: "Inter, system-ui, -apple-system, sans-serif", color: C.ink }}>
+        <SiteHeader />
+        <main style={{ paddingBottom: 72 }}>
+          {/* HERO */}
+          <section style={{ background: `linear-gradient(155deg, ${C.navy}, ${C.navyDeep})`, color: "#fff", padding: "clamp(44px, 7vw, 76px) 20px" }}>
+            <div style={{ maxWidth: 820, margin: "0 auto" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", textTransform: "uppercase", color: C.gold, marginBottom: 14 }}>
+                <Link href="/ship-to" style={{ color: C.gold, textDecoration: "none" }}>All destinations</Link> / {country.region}
               </div>
-            ))}
-          </div>
-        </section>
+              <h1 style={{ fontSize: "clamp(1.9rem, 5vw, 2.9rem)", fontWeight: 900, lineHeight: 1.15, margin: "0 0 14px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                {code && <img src={`https://flagcdn.com/w80/${code.toLowerCase()}.png`} alt="" width={44} height={31} style={{ borderRadius: 4 }} />}
+                Ship to {country.name} from the UAE
+              </h1>
+              <p style={{ fontSize: 17, color: "rgba(255,255,255,0.82)", lineHeight: 1.7, maxWidth: 640, margin: "0 0 26px" }}>{country.heroBlurb}</p>
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                {quoteOnly ? (
+                  <Link href={quoteLink} prefetch={false} data-cta-location="destination_hero" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "14px 26px", borderRadius: 12, textDecoration: "none" }}>
+                    Get a shipping quote
+                  </Link>
+                ) : (
+                  <Link href="/#calculator" data-cta-location="destination_hero" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "14px 26px", borderRadius: 12, textDecoration: "none" }}>
+                    Check your price
+                  </Link>
+                )}
+                <a href={waLink} target="_blank" rel="noopener noreferrer" style={{ background: "rgba(255,255,255,0.08)", color: "#fff", border: "1.5px solid rgba(255,255,255,0.25)", fontWeight: 700, fontSize: 15, padding: "14px 26px", borderRadius: 12, textDecoration: "none" }}>
+                  Ask on WhatsApp
+                </a>
+              </div>
+            </div>
+          </section>
 
-        {/* FINAL CTA */}
-        <section className="finalCta">
-          <h2>Ready to send your first shipment to {country.name}?</h2>
-          <a href={waLink} target="_blank" rel="noopener noreferrer" className="btnPrimary large">
-            Chat with us on WhatsApp
-          </a>
-        </section>
-      </main>
+          {/* SERVICE */}
+          <section style={section}>
+            <h2 style={h2}>{quoteOnly ? "How shipping works" : "Choose your service"}</h2>
+            {quoteOnly ? (
+              <div style={card}>
+                <span style={badge(C.goldSoft, C.goldText)}>Personalised quote</span>
+                <p style={{ fontSize: 15, color: C.ink, lineHeight: 1.7, margin: "0 0 14px" }}>
+                  Tell us the weight and size of your parcel. We compare available courier options to {country.name} and send you a price and delivery time before anything is booked.
+                </p>
+                <Link href={quoteLink} prefetch={false} style={{ color: C.goldText, fontWeight: 800, textDecoration: "none" }}>Request a quote for {country.name} →</Link>
+              </div>
+            ) : (
+              <div className="ct-tiers">
+                {[
+                  { label: "Express", days: country.express.days, price: country.express.priceFromAED, desc: "Fastest option. Best for urgent documents, business shipments and time-sensitive items.", bg: C.navy, fg: "#fff" },
+                  { label: "Economy", days: country.economy.days, price: country.economy.priceFromAED, desc: "Budget-friendly option for non-urgent items.", bg: C.goldSoft, fg: C.goldText },
+                ].map((t) => (
+                  <div key={t.label} style={card}>
+                    <span style={badge(t.bg, t.fg)}>{t.label}</span>
+                    <p style={{ fontSize: 15, color: C.muted, margin: "0 0 6px" }}>{t.days}</p>
+                    <p style={{ fontSize: 22, fontWeight: 900, color: C.navy, margin: "0 0 10px" }}>
+                      {t.price != null ? `From AED ${t.price}` : <Link href="/#calculator" style={{ color: C.navy, textDecoration: "none" }}>Check your price →</Link>}
+                    </p>
+                    <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6, margin: 0 }}>{t.desc}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-      <style jsx>{`
-        .page {
-          background: #0b1220;
-          color: #f6fbfb;
-          min-height: 100vh;
-        }
-        .hero {
-          padding: 64px 24px 48px;
-          background: radial-gradient(circle at top left, #0b3f3e 0%, #0b1220 60%);
-          border-bottom: 1px solid rgba(14, 165, 162, 0.2);
-        }
-        .heroInner {
-          max-width: 780px;
-          margin: 0 auto;
-        }
-        .eyebrow {
-          font-size: 13px;
-          letter-spacing: 0.04em;
-          text-transform: uppercase;
-          color: #0ea5a2;
-          margin-bottom: 16px;
-        }
-        .eyebrow :global(a) {
-          color: #0ea5a2;
-          text-decoration: underline;
-        }
-        h1 {
-          font-size: clamp(28px, 5vw, 44px);
-          line-height: 1.15;
-          margin: 0 0 16px;
-        }
-        .flag {
-          font-size: 0.9em;
-        }
-        .heroBlurb {
-          font-size: 18px;
-          color: rgba(246, 251, 251, 0.8);
-          max-width: 60ch;
-          margin-bottom: 32px;
-        }
-        .heroCtas {
-          display: flex;
-          gap: 16px;
-          flex-wrap: wrap;
-        }
-        .btnPrimary {
-          background: linear-gradient(135deg, #00e5a0, #0ea5a2);
-          color: #0b1220;
-          font-weight: 600;
-          padding: 14px 28px;
-          border-radius: 999px;
-          text-decoration: none;
-          display: inline-block;
-        }
-        .btnPrimary.large {
-          padding: 18px 36px;
-          font-size: 17px;
-        }
-        .btnGhost {
-          border: 1px solid rgba(14, 165, 162, 0.5);
-          color: #f6fbfb;
-          padding: 14px 28px;
-          border-radius: 999px;
-          text-decoration: none;
-          display: inline-block;
-        }
-        .section {
-          max-width: 780px;
-          margin: 0 auto;
-          padding: 48px 24px;
-        }
-        .section h2 {
-          font-size: 24px;
-          margin-bottom: 24px;
-        }
-        .tierGrid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 20px;
-        }
-        @media (max-width: 640px) {
-          .tierGrid {
-            grid-template-columns: 1fr;
-          }
-        }
-        .card {
-          background: rgba(255, 255, 255, 0.04);
-          border: 1px solid rgba(14, 165, 162, 0.25);
-          backdrop-filter: blur(12px);
-          border-radius: 16px;
-          padding: 24px;
-        }
-        .tierBadge {
-          display: inline-block;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 0.03em;
-          text-transform: uppercase;
-          padding: 4px 12px;
-          border-radius: 999px;
-          margin-bottom: 16px;
-        }
-        .tierBadge.express {
-          background: rgba(0, 229, 160, 0.15);
-          color: #00e5a0;
-        }
-        .tierBadge.economy {
-          background: rgba(14, 165, 162, 0.15);
-          color: #0ea5a2;
-        }
-        .tierDays {
-          font-size: 15px;
-          color: rgba(246, 251, 251, 0.7);
-          margin-bottom: 8px;
-        }
-        .tierPrice {
-          font-size: 26px;
-          font-weight: 700;
-          margin-bottom: 12px;
-        }
-        .tierDesc {
-          font-size: 14px;
-          color: rgba(246, 251, 251, 0.65);
-        }
-        .chipList {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          list-style: none;
-          padding: 0;
-          margin: 0;
-        }
-        .chip {
-          background: rgba(14, 165, 162, 0.12);
-          border: 1px solid rgba(14, 165, 162, 0.3);
-          border-radius: 999px;
-          padding: 8px 16px;
-          font-size: 14px;
-        }
-        .notesList {
-          padding-left: 20px;
-          color: rgba(246, 251, 251, 0.85);
-          line-height: 1.7;
-        }
-        .disclaimer {
-          margin-top: 16px;
-          font-size: 13px;
-          color: rgba(246, 251, 251, 0.5);
-        }
-        .faqList {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-        .faqItem {
-          border: 1px solid rgba(14, 165, 162, 0.2);
-          border-radius: 12px;
-          overflow: hidden;
-        }
-        .faqQuestion {
-          width: 100%;
-          text-align: left;
-          background: rgba(255, 255, 255, 0.03);
-          border: none;
-          color: #f6fbfb;
-          padding: 18px 20px;
-          font-size: 15px;
-          font-weight: 500;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          cursor: pointer;
-        }
-        .faqIcon {
-          color: #0ea5a2;
-          font-size: 20px;
-        }
-        .faqAnswer {
-          padding: 0 20px 18px;
-          color: rgba(246, 251, 251, 0.75);
-          line-height: 1.6;
-        }
-        .finalCta {
-          text-align: center;
-          padding: 64px 24px 96px;
-          background: linear-gradient(180deg, transparent, rgba(11, 63, 62, 0.4));
-        }
-        .finalCta h2 {
-          font-size: 26px;
-          margin-bottom: 24px;
-        }
+          {/* POPULAR ITEMS */}
+          <section style={section}>
+            <h2 style={h2}>What people commonly ship to {country.name}</h2>
+            <ul style={{ display: "flex", flexWrap: "wrap", gap: 10, listStyle: "none", padding: 0, margin: 0 }}>
+              {country.popularItems.map((item) => (
+                <li key={item} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 99, padding: "8px 16px", fontSize: 14, color: C.navy, fontWeight: 600 }}>{item}</li>
+              ))}
+            </ul>
+          </section>
+
+          {/* CUSTOMS */}
+          <section style={section}>
+            <h2 style={h2}>Customs &amp; delivery notes for {country.name}</h2>
+            <div style={card}>
+              <ul style={{ paddingLeft: 20, margin: 0, lineHeight: 1.75, fontSize: 15 }}>
+                {country.customsNotes.map((note, i) => <li key={i} style={{ marginBottom: 6 }}>{note}</li>)}
+              </ul>
+              <p style={{ marginTop: 14, marginBottom: 0, fontSize: 13, color: C.muted, lineHeight: 1.6 }}>
+                Customs rules change often — this is general guidance, not a guarantee of duty-free clearance. We&apos;ll confirm anything specific to your shipment before it ships.
+              </p>
+            </div>
+          </section>
+
+          {/* FAQ */}
+          <section style={section}>
+            <h2 style={h2}>Frequently asked questions</h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {country.faqs.map((f, i) => (
+                <div key={i} style={{ background: "#fff", border: `1px solid ${C.line}`, borderRadius: 14, overflow: "hidden" }}>
+                  <button
+                    onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                    aria-expanded={openFaq === i}
+                    style={{ width: "100%", textAlign: "left", background: "transparent", border: "none", padding: "16px 18px", fontSize: 15, fontWeight: 700, color: C.navy, display: "flex", justifyContent: "space-between", gap: 12, cursor: "pointer" }}
+                  >
+                    {f.q}
+                    <span style={{ color: C.goldText, fontSize: 20, lineHeight: 1 }}>{openFaq === i ? "−" : "+"}</span>
+                  </button>
+                  {openFaq === i && <p style={{ padding: "0 18px 16px", margin: 0, color: C.muted, lineHeight: 1.65, fontSize: 14.5 }}>{f.a}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* FINAL CTA */}
+          <section style={{ ...section, textAlign: "center", paddingTop: 52 }}>
+            <h2 style={{ ...h2, marginBottom: 10 }}>Ready to ship to {country.name}?</h2>
+            <p style={{ color: C.muted, fontSize: 15, margin: "0 0 20px" }}>Get your free UAE address for online shopping, or ask us about a parcel.</p>
+            <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+              <Link href="/signup" prefetch={false} data-cta-location="destination_final" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 15, padding: "14px 26px", borderRadius: 12, textDecoration: "none" }}>
+                Get your free UAE address
+              </Link>
+              <a href={waLink} target="_blank" rel="noopener noreferrer" style={{ background: "#fff", color: C.navy, border: `1.5px solid ${C.line}`, fontWeight: 700, fontSize: 15, padding: "14px 26px", borderRadius: 12, textDecoration: "none" }}>
+                Chat on WhatsApp
+              </a>
+            </div>
+          </section>
+        </main>
+        <SiteFooter />
+      </div>
+
+      <style jsx global>{`
+        .ct-tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 640px) { .ct-tiers { grid-template-columns: 1fr; } }
       `}</style>
     </>
   );
 };
 
-export const getStaticPaths: GetStaticPaths = async () => {
-  const paths = getAllCountrySlugs().map((slug) => ({ params: { country: slug } }));
-  return { paths, fallback: false };
-};
+export const getStaticPaths: GetStaticPaths = async () => ({
+  paths: getAllCountrySlugs().map((slug) => ({ params: { country: slug } })),
+  fallback: false,
+});
 
 export const getStaticProps: GetStaticProps<Props> = async ({ params }) => {
-  const slug = params?.country as string;
-  const country = getCountryBySlug(slug);
-
-  if (!country) {
-    return { notFound: true };
-  }
-
-  return { props: { country } };
+  const country = getCountryBySlug(params?.country as string);
+  if (!country) return { notFound: true };
+  return { props: { country, code: countryCode(country) } };
 };
 
 export default CountryPage;

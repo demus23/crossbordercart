@@ -174,8 +174,9 @@ export default function SiteHeader() {
           <NavLink href="/how-it-works">How it works</NavLink>
           <NavLink href="/shipping-calculator">Shipping rates</NavLink>
           <NavLink href="/ship-to">Destinations</NavLink>
-          <NavLink href="/guides">Shopping Guides</NavLink>
-          <NavLink href="/track">Track package</NavLink>
+          <NavLink href="/guides">Guides</NavLink>
+          <NavLink href="/track">Track</NavLink>
+          <NavLink href="/business">For Business</NavLink>
           <NavLink href="/faq">Help</NavLink>
         </div>
 
@@ -240,6 +241,7 @@ export default function SiteHeader() {
             <NavLink href="/ship-to">Destinations</NavLink>
             <NavLink href="/guides">Shopping Guides</NavLink>
             <NavLink href="/track">Track package</NavLink>
+            <NavLink href="/business">For Business</NavLink>
             <NavLink href="/faq">Help</NavLink>
 
             <div style={{ height: 1, background: colors.line, margin: "6px 0" }} />

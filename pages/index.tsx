@@ -267,7 +267,7 @@ function ServiceCard({ s }: { s: Service }) {
 }
 
 /* ═══ Worldwide destinations. `page` = an existing /ship-to/<slug> page
-   (lib/africaShippingData.ts). No page → links to the quote form, prefilled.
+   (lib/africaShippingData.ts — Africa plus worldwide). No page → quote form, prefilled.
    `instant` = routes with instant rates. Don't add a `page` slug that
    doesn't exist in africaShippingData (getStaticPaths uses fallback:false). ═══ */
 type Dest = { code: string; name: string; page?: string; instant?: boolean };
@@ -288,17 +288,17 @@ const REGIONS: { name: string; countries: Dest[] }[] = [
     { code: "ma", name: "Morocco", page: "morocco" },
   ]},
   { name: "Middle East", countries: [
-    { code: "sa", name: "Saudi Arabia" }, { code: "qa", name: "Qatar" }, { code: "kw", name: "Kuwait" },
+    { code: "sa", name: "Saudi Arabia", page: "saudi-arabia" }, { code: "qa", name: "Qatar" }, { code: "kw", name: "Kuwait" },
     { code: "om", name: "Oman" }, { code: "bh", name: "Bahrain" },
   ]},
   { name: "Asia", countries: [
-    { code: "in", name: "India" }, { code: "pk", name: "Pakistan" }, { code: "ph", name: "Philippines" }, { code: "jp", name: "Japan" },
+    { code: "in", name: "India", page: "india" }, { code: "pk", name: "Pakistan" }, { code: "ph", name: "Philippines" }, { code: "jp", name: "Japan", page: "japan" },
   ]},
   { name: "Europe", countries: [
-    { code: "gb", name: "United Kingdom" }, { code: "de", name: "Germany" }, { code: "fr", name: "France" }, { code: "ch", name: "Switzerland" },
+    { code: "gb", name: "United Kingdom", page: "united-kingdom" }, { code: "de", name: "Germany" }, { code: "fr", name: "France" }, { code: "ch", name: "Switzerland", page: "switzerland" },
   ]},
   { name: "Americas & Oceania", countries: [
-    { code: "us", name: "United States" }, { code: "ca", name: "Canada" }, { code: "au", name: "Australia" }, { code: "nz", name: "New Zealand" },
+    { code: "us", name: "United States", page: "united-states" }, { code: "ca", name: "Canada" }, { code: "au", name: "Australia" }, { code: "nz", name: "New Zealand" },
   ]},
 ];
 
