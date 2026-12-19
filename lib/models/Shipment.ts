@@ -70,6 +70,9 @@ export interface IShipment {
   // Pricing (all AED). priceAED stays the total the customer pays.
   pricingMode?: ShipmentPricingMode;
   courierCostAED?: number | null;      // what CBC pays the courier (internal)
+  courierAdjustmentAED?: number | null; // extra the courier billed later, e.g. re-measured size (internal)
+  packagingCostAED?: number | null;     // boxes, tape, bubble wrap (internal)
+  costNote?: string | null;             // internal note about costs
   shippingPriceAED?: number | null;    // customer-facing shipping line
   handlingFeeAED?: number | null;      // CBC handling line
   estimatedDelivery?: string | null;
@@ -327,6 +330,9 @@ const ShipmentSchema = new Schema<IShipment>(
     },
     // INTERNAL — select:false so no query returns it unless it asks for "+courierCostAED".
     courierCostAED: { type: Number, min: 0, default: null, select: false },
+    courierAdjustmentAED: { type: Number, default: null, select: false }, // can be negative (refund)
+    packagingCostAED: { type: Number, min: 0, default: null, select: false },
+    costNote: { type: String, trim: true, default: null, select: false },
     shippingPriceAED: { type: Number, min: 0, default: null },
     handlingFeeAED: { type: Number, min: 0, default: null },
     estimatedDelivery: { type: String, trim: true, default: null },

@@ -17,6 +17,7 @@ const SIDEBAR_GROUPS = [
     label: "Dashboard",
     items: [
       { label: "Admin Dashboard", icon: "bi-speedometer2", href: "/admin" },
+      { label: "Business Dashboard", icon: "bi-graph-up-arrow", href: "/admin/insights" },
       { label: "Dashboard Home", icon: "bi-grid", href: "/dashboard" },
       // ✅ this is what you are missing (your screenshot uses /dashboard/shipments)
       { label: "Shipments (Admin Only)", icon: "bi-send", href: "/dashboard/shipments" },
@@ -24,6 +25,7 @@ const SIDEBAR_GROUPS = [
       { label: "Pricing", icon: "bi-box-seam", href: "/admin/pricing" },
       { label: "Quote Requests", icon: "bi-globe2", href: "/admin/quotes" },
       { label: "Buy For Me", icon: "bi-bag-check", href: "/admin/buy-for-me" },
+      { label: "Business Enquiries", icon: "bi-briefcase", href: "/admin/business-enquiries" },
     ],
   },
   {

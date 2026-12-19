@@ -1,6 +1,9 @@
-// pages/api/business-enquiry.ts — B2B enquiries from /business, emailed to CBC support.
+// pages/api/business-enquiry.ts — B2B enquiries from /business: saved (admin: /admin/business-enquiries)
+// and emailed to CBC support.
 import type { NextApiRequest, NextApiResponse } from "next";
 import { sendEmail } from "@/lib/email/resend";
+import dbConnect from "@/lib/dbConnect";
+import { BusinessEnquiry } from "@/lib/models/BusinessEnquiry";
 import { countries } from "@/utils/countries";
 import {
   clientIp,
@@ -62,6 +65,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     null;
   if (invalid) return res.status(400).json({ ok: false, error: invalid });
 
+  // Save first, so a failed email never loses the lead.
+  try {
+    await dbConnect();
+    await BusinessEnquiry.create({
+      ...d,
+      phone: d.phone || undefined,
+      message: d.message || undefined,
+      history: [{ at: new Date(), status: "new", by: d.email }],
+    });
+  } catch (e) {
+    console.error("[business-enquiry] save failed:", (e as Error).message);
+    return res.status(500).json({ ok: false, error: "Couldn't send your enquiry. Please try again or message us on WhatsApp." });
+  }
+
   const rows: [string, string][] = [
     ["Company", d.company],
     ["Name", d.name],
@@ -82,13 +99,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await sendEmail({
       to: TO,
       subject: `Business enquiry: ${d.company} (${d.country}, ${d.volume})`,
-      html: `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#1C2436"><h2 style="margin:0 0 12px">New business enquiry</h2><table style="border-collapse:collapse;font-size:14px">${table}</table>${wa}<p style="font-size:13px;color:#68707F">Reply to this email to answer ${esc(d.name)} directly.</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#1C2436"><h2 style="margin:0 0 12px">New business enquiry</h2><table style="border-collapse:collapse;font-size:14px">${table}</table>${wa}<p style="font-size:13px;color:#68707F">Reply to this email to answer ${esc(d.name)} directly. Track it in <a href="${process.env.NEXT_PUBLIC_SITE_URL || "https://crossbordercart.com"}/admin/business-enquiries">Business Enquiries</a>.</p></div>`,
       replyTo: d.email,
     });
     await recordHit("business-enquiry", ip);
     return res.status(200).json({ ok: true });
   } catch (e) {
+    // Saved already — the admin will see it even though the email failed.
     console.error("[business-enquiry] email failed:", (e as Error).message);
-    return res.status(500).json({ ok: false, error: "Couldn't send your enquiry. Please try again or message us on WhatsApp." });
+    await recordHit("business-enquiry", ip);
+    return res.status(200).json({ ok: true });
   }
 }
