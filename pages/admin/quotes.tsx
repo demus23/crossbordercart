@@ -45,14 +45,28 @@ type QuoteRow = {
   paidAt?: string | null;
   shipmentId?: string | null;
   history?: { at: string; status: Status; by?: string; note?: string }[];
+  followUpStage?: number;
+  nextFollowUpAt?: string | null;
+  followUps?: { at: string; by?: string; channel: string; note?: string }[];
+  lostReason?: string;
+  waReminder?: string | null;
   createdAt: string;
 };
+
+type Tab = Status | "all" | "due";
+const LOST_REASONS = ["Price too high", "Chose another courier", "No response", "Changed plans", "Item not allowed", "Other"];
+const isOpenStatus = (s: Status) => s === "quoted" || s === "accepted";
+const isDue = (q: QuoteRow) => isOpenStatus(q.status) && !!q.nextFollowUpAt && new Date(q.nextFollowUpAt).getTime() <= Date.now();
+const shortDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const VARIANT: Record<Status, string> = {
   pending: "warning", quoted: "info", accepted: "primary", paid: "success",
   declined: "secondary", expired: "danger", cancelled: "dark",
 };
-const TABS: (Status | "all")[] = ["all", "pending", "quoted", "accepted", "paid", "expired", "declined", "cancelled"];
+const TABS: Tab[] = ["due", "all", "pending", "quoted", "accepted", "paid", "expired", "declined", "cancelled"];
+const tabLabel = (t: Tab) => (t === "due" ? "Follow-up due" : cap(t));
 const COURIERS = ["DHL", "Aramex", "UPS", "FedEx", "Wasla", "Other"];
 
 // Courier volumetric weight: L×W×H (cm) / 5000 per package.
@@ -83,7 +97,6 @@ function whatsAppQuoteUrl(q: QuoteRow) {
   return `https://wa.me/${String(q.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fmt = (d?: string | null) => (d ? new Date(d).toLocaleString() : "—");
 
 function emptyForm(q?: QuoteRow | null, defaultHandling = 0) {
@@ -103,7 +116,8 @@ function emptyForm(q?: QuoteRow | null, defaultHandling = 0) {
 }
 
 export default function AdminQuotesPage() {
-  const [tab, setTab] = useState<Status | "all">("pending");
+  const [tab, setTab] = useState<Tab>("pending");
+  const [lostReason, setLostReason] = useState(LOST_REASONS[0]);
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -164,8 +178,8 @@ export default function AdminQuotesPage() {
       });
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || "Save failed");
-      // After sending a quote keep the dialog open so it can also go out on WhatsApp.
-      if (body.action === "quote" && d.quote) setOpen({ ...d.quote, _id: String(d.quote._id) });
+      // Keep the dialog open after quoting (so it can go out on WhatsApp) and after follow-up actions.
+      if (["quote", "followed_up", "snooze"].includes(body.action) && d.quote) setOpen({ ...d.quote, _id: String(d.quote._id) });
       else setOpen(null);
       load();
     } catch (e: any) {
@@ -208,11 +222,11 @@ export default function AdminQuotesPage() {
       </div>
 
       <Row className="g-3 mb-3">
-        {(["pending", "quoted", "accepted", "paid"] as Status[]).map((s) => (
-          <Col xs={6} md={3} key={s}>
-            <Card role="button" onClick={() => setTab(s)} className={`shadow-sm h-100 ${tab === s ? "border-primary" : ""}`}>
+        {(["due", "pending", "quoted", "accepted", "paid"] as Tab[]).map((s) => (
+          <Col xs={6} md key={s}>
+            <Card role="button" onClick={() => setTab(s)} className={`shadow-sm h-100 ${tab === s ? "border-primary" : ""} ${s === "due" && counts.due ? "border-danger" : ""}`}>
               <Card.Body className="py-3">
-                <div className="text-muted small">{cap(s)}</div>
+                <div className={`small ${s === "due" && counts.due ? "text-danger fw-semibold" : "text-muted"}`}>{tabLabel(s)}</div>
                 <div className="fs-3 fw-bold">{counts[s] || 0}</div>
               </Card.Body>
             </Card>
@@ -225,7 +239,7 @@ export default function AdminQuotesPage() {
           <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
             {TABS.map((t) => (
               <Button key={t} size="sm" variant={tab === t ? "dark" : "outline-secondary"} onClick={() => setTab(t)}>
-                {cap(t)}{t !== "all" && counts[t] ? ` (${counts[t]})` : ""}
+                {tabLabel(t)}{t !== "all" && counts[t] ? ` (${counts[t]})` : ""}
               </Button>
             ))}
             <InputGroup size="sm" style={{ maxWidth: 260, marginLeft: "auto" }}>
@@ -274,11 +288,17 @@ export default function AdminQuotesPage() {
                       <td>
                         <Badge bg={VARIANT[q.status]}>{cap(q.status)}</Badge>
                         {q.shipmentId && <Badge bg="dark" className="ms-1">Shipment</Badge>}
+                        {isOpenStatus(q.status) && q.nextFollowUpAt && (
+                          <div className={`small ${isDue(q) ? "text-danger fw-semibold" : "text-muted"}`}>
+                            {isDue(q) ? "Follow up now" : `Follow up ${shortDate(q.nextFollowUpAt)}`} · {q.followUpStage || 0}/3
+                          </div>
+                        )}
+                        {q.lostReason && <div className="small text-muted">Lost: {q.lostReason}</div>}
                       </td>
                       <td className="small text-muted">{fmt(q.createdAt)}</td>
                       <td>
-                        <Button size="sm" variant={q.status === "pending" ? "primary" : q.status === "paid" && !q.shipmentId ? "success" : "outline-secondary"}>
-                          {q.status === "pending" ? "Quote" : q.status === "paid" && !q.shipmentId ? "Ship" : "Open"}
+                        <Button size="sm" variant={q.status === "pending" ? "primary" : isDue(q) ? "danger" : q.status === "paid" && !q.shipmentId ? "success" : "outline-secondary"}>
+                          {q.status === "pending" ? "Quote" : isDue(q) ? "Follow up" : q.status === "paid" && !q.shipmentId ? "Ship" : "Open"}
                         </Button>
                       </td>
                     </tr>
@@ -334,6 +354,46 @@ export default function AdminQuotesPage() {
                   <a className="btn btn-sm btn-success" target="_blank" rel="noreferrer" href={whatsAppQuoteUrl(open)}>
                     Send on WhatsApp
                   </a>
+                </div>
+              )}
+
+              {isOpenStatus(open.status) && open.offer && (
+                <div className={`border rounded p-3 mb-3 small ${isDue(open) ? "border-danger" : ""}`}>
+                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <strong>Follow-up {Math.min(open.followUpStage || 0, 3)}/3</strong>
+                    <span className={isDue(open) ? "text-danger fw-semibold" : "text-muted"}>
+                      {open.nextFollowUpAt
+                        ? isDue(open) ? "Due now" : `Next: ${shortDate(open.nextFollowUpAt)}`
+                        : "All reminders sent"}
+                    </span>
+                  </div>
+                  <div className="text-muted mb-2">Automatic emails go out after 1, 3 and 6 days. A WhatsApp message usually gets a faster answer.</div>
+                  <div className="d-flex flex-wrap gap-2">
+                    {open.phone && open.waReminder && (
+                      <a
+                        className="btn btn-sm btn-success" target="_blank" rel="noreferrer"
+                        href={`https://wa.me/${open.phone.replace(/\D/g, "")}?text=${encodeURIComponent(open.waReminder)}`}
+                        onClick={() => patch({ action: "followed_up", channel: "whatsapp" })}
+                      >
+                        WhatsApp reminder
+                      </a>
+                    )}
+                    <Button size="sm" variant="outline-secondary" disabled={saving} onClick={() => patch({ action: "followed_up", channel: "call" })}>Mark called</Button>
+                    <Button size="sm" variant="outline-secondary" disabled={saving} onClick={() => patch({ action: "snooze", days: 2 })}>Snooze 2 days</Button>
+                    <InputGroup size="sm" style={{ maxWidth: 330, marginLeft: "auto" }}>
+                      <Form.Select size="sm" value={lostReason} onChange={(e) => setLostReason(e.target.value)}>
+                        {LOST_REASONS.map((r) => <option key={r}>{r}</option>)}
+                      </Form.Select>
+                      <Button variant="outline-danger" disabled={saving} onClick={() => { if (window.confirm(`Mark this quote as lost (${lostReason})?`)) patch({ action: "lost", reason: lostReason }); }}>Mark lost</Button>
+                    </InputGroup>
+                  </div>
+                  {!!open.followUps?.length && (
+                    <div className="mt-2">
+                      {open.followUps.slice().reverse().map((f, i) => (
+                        <div key={i} className="text-muted">{fmt(f.at)} · {cap(f.channel)}{f.by ? ` by ${f.by}` : ""}{f.note ? ` — ${f.note}` : ""}</div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

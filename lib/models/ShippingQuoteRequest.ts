@@ -24,6 +24,8 @@ export const QUOTE_STATUSES: QuoteStatus[] = [
   "cancelled",
 ];
 
+export type FollowUpChannel = "email" | "whatsapp" | "call" | "other";
+
 export interface IQuoteOffer {
   courier: string;
   service?: string;
@@ -72,6 +74,12 @@ export interface IShippingQuoteRequest {
   shipmentId?: Types.ObjectId | null;
 
   history: { at: Date; status: QuoteStatus; by?: string; note?: string }[];
+
+  // Follow-ups on sent quotes (see lib/quoteFollowUps.ts): stage 0-3 = reminders done so far.
+  followUpStage?: number;
+  nextFollowUpAt?: Date | null;
+  followUps?: { at: Date; by?: string; channel: FollowUpChannel; note?: string }[];
+  lostReason?: string;
 
   createdAt: Date;
   updatedAt: Date;
@@ -147,6 +155,21 @@ const ShippingQuoteRequestSchema = new Schema<IShippingQuoteRequest>(
       ],
       default: [],
     },
+
+    followUpStage: { type: Number, default: 0, min: 0, max: 3 },
+    nextFollowUpAt: { type: Date, default: null, index: true },
+    followUps: {
+      type: [
+        {
+          at: { type: Date, default: Date.now },
+          by: String,
+          channel: { type: String, enum: ["email", "whatsapp", "call", "other"], default: "other" },
+          note: String,
+        },
+      ],
+      default: [],
+    },
+    lostReason: { type: String, trim: true },
   },
   { timestamps: true }
 );

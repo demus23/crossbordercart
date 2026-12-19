@@ -232,7 +232,7 @@ type Service = { icon: string; title: string; lines: string[]; cta: string; href
 const SERVICES: Service[] = [
   { icon: "🛍️", title: "Shop & Ship", lines: ["Shop from UAE stores", "Get your free UAE address", "Consolidate eligible purchases"], cta: "Get Free Address", href: "/signup" },
   { icon: "📦", title: "International Shipping", lines: ["Need to send something abroad?", "We check available courier options", "Get a personalised quote"], cta: "Request a Quote", href: "/request-quote" },
-  { icon: "🔎", title: "Product Sourcing", lines: ["Looking for a product in the UAE?", "We help you find it", "We arrange the purchase and shipping"], cta: "Request an Item", href: "/request-item" },
+  { icon: "🔎", title: "Buy For Me", lines: ["Send us a link or a photo", "We buy it in the UAE for you", "One quote: product, fee and shipping"], cta: "Request an Item", href: "/request-item" },
 ];
 function ServiceCard({ s }: { s: Service }) {
   return (
@@ -444,7 +444,10 @@ export default function HomePage() {
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <Eyebrow>What we do</Eyebrow>
             <h2 style={{ fontFamily: "Inter, sans-serif", fontSize: "clamp(1.6rem, 3.2vw, 2.3rem)", fontWeight: 900, letterSpacing: "-0.01em", color: C.navy, marginBottom: 8 }}>How can CBC help you?</h2>
-            <p style={{ fontSize: 15, color: C.muted }}>Pick what you need. All three start from Dubai.</p>
+            <p style={{ fontSize: 15, color: C.muted }}>
+              Pick what you need. All three start from Dubai.{" "}
+              <Link href="/business" data-cta-location="service_cards" style={{ color: C.goldText, fontWeight: 700, textDecoration: "none" }}>Shipping for a business? →</Link>
+            </p>
           </div>
           <div className="svc-3-grid">
             {SERVICES.map((s) => <ServiceCard key={s.title} s={s} />)}
@@ -556,7 +559,7 @@ export default function HomePage() {
               <span style={{ fontSize: 30, flexShrink: 0 }}>🔎</span>
               <div>
                 <div style={{ fontSize: 16.5, fontWeight: 800, marginBottom: 4 }}>Can&apos;t find what you&apos;re looking for?</div>
-                <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.6 }}>Tell us what you&apos;re looking for and we&apos;ll help you check available sourcing options.</div>
+                <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.6 }}>Send us a link or photo. We buy it in the UAE and ship it to you — one quote, paid upfront.</div>
               </div>
             </div>
             <Link href="/request-item" data-cta-location="shop_section" style={{ background: `linear-gradient(155deg, ${C.gold}, ${C.goldDark})`, color: "#fff", fontWeight: 700, fontSize: 14, padding: "13px 24px", borderRadius: 10, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>

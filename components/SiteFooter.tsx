@@ -181,6 +181,12 @@ export default function SiteFooter() {
               <Link href="/why" style={linkStyle}>
                 Why Cross Border Cart
               </Link>
+              <Link href="/request-item" style={linkStyle}>
+                Buy For Me
+              </Link>
+              <Link href="/business" style={linkStyle}>
+                CBC for Business
+              </Link>
             </div>
           </div>
 

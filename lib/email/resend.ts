@@ -13,6 +13,7 @@ export async function sendEmail({
   html,
   from,
   bcc,
+  replyTo,
 }: {
   to: string;
   subject: string;
@@ -20,6 +21,7 @@ export async function sendEmail({
   html?: string;
   from?: string;
   bcc?: string | string[];
+  replyTo?: string; // defaults to support@
 }) {
   // Don’t crash production flows if email is not configured
   if (!resend) {
@@ -37,7 +39,7 @@ export async function sendEmail({
     to,
     subject,
     html: rendered,
-    replyTo: "support@crossbordercart.com",
+    replyTo: replyTo || "support@crossbordercart.com",
     ...(bcc ? { bcc } : {}),
   });
 

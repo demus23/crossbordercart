@@ -12,6 +12,7 @@ import { sendEmail } from "@/lib/email/resend";
 import OrderConfirmationEmail from "@/emails/OrderConfirmation";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
 import { markQuotePaid } from "@/lib/quotePayments";
+import { markBuyForMePaid } from "@/lib/buyForMe";
 import { sendGa4Purchase } from "@/lib/ga4Server";
 
 export const config = {
@@ -231,6 +232,25 @@ export default async function handler(
           break;
         }
 
+        // Buy For Me orders (pages/api/buy-for-me/[orderNo]/pay.ts) — separate flow.
+        if (cs.metadata?.purpose === "buy_for_me" && cs.metadata?.buyForMeOrderId) {
+          if (cs.payment_status === "paid") {
+            await markBuyForMePaid(
+              cs.metadata.buyForMeOrderId,
+              cs.id,
+              cs.amount_total != null ? fromStripeAmount(cs.amount_total) : undefined
+            );
+            await recordGa4Purchase({
+              transactionId: `bfm-${cs.metadata.buyForMeOrderId}`,
+              amountMinor: cs.amount_total,
+              currency: cs.currency,
+              itemName: "Buy For Me",
+              clientKey: cs.customer_details?.email || undefined,
+            });
+          }
+          break;
+        }
+
         const invoiceNo = cs.metadata?.invoiceNo;
         const shipmentId = cs.metadata?.shipmentId;
 
@@ -294,7 +314,7 @@ export default async function handler(
         const pi = event.data.object as Stripe.PaymentIntent;
 
         // Quote payments are handled on checkout.session.completed.
-        if (pi.metadata?.purpose === "shipping_quote") break;
+        if (pi.metadata?.purpose === "shipping_quote" || pi.metadata?.purpose === "buy_for_me") break;
 
         const invoiceNo = pi.metadata?.invoiceNo;
         const shipmentId = pi.metadata?.shipmentId;

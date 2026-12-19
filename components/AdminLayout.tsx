@@ -23,6 +23,7 @@ const SIDEBAR_GROUPS = [
       { label: "Packages", icon: "bi-box-seam", href: "/admin/packages" },
       { label: "Pricing", icon: "bi-box-seam", href: "/admin/pricing" },
       { label: "Quote Requests", icon: "bi-globe2", href: "/admin/quotes" },
+      { label: "Buy For Me", icon: "bi-bag-check", href: "/admin/buy-for-me" },
     ],
   },
   {
