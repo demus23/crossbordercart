@@ -1,6 +1,8 @@
 // pages/track/[trackingNo].tsx
 import { useRouter } from "next/router";
 import Head from "next/head";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -223,7 +225,8 @@ export default function TrackPage() {
   <meta name="googlebot" content="noindex, nofollow" />
 </Head>
 
-      <Container className="py-4">
+      <SiteHeader />
+      <Container className="py-4" style={{ minHeight: "60vh" }}>
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h3 className="mb-0">Tracking</h3>
           <div className="d-flex gap-2">
@@ -361,6 +364,7 @@ export default function TrackPage() {
           !err && <Alert variant="warning">Package not found.</Alert>
         )}
       </Container>
+      <SiteFooter />
     </>
   );
 }

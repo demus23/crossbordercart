@@ -2,6 +2,9 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
+import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 
 type TrackingEvent = {
   status: string;
@@ -38,12 +41,13 @@ export default function TrackPage() {
   const pollRef = useRef<NodeJS.Timeout | null>(null);
 
   const errorBox: React.CSSProperties = {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
-    background: "#fff4f4",
-    border: "1px solid #ffd9d9",
-    color: "#a33",
+    marginTop: 16,
+    padding: "14px 16px",
+    borderRadius: 14,
+    background: "#fff",
+    border: `1px solid ${CBC.line}`,
+    color: CBC.ink,
+    lineHeight: 1.6,
   };
 
   function clearPoll() {
@@ -86,7 +90,8 @@ export default function TrackPage() {
         const data = json as ApiOk | ApiErr;
 
         if (!data.ok) {
-          throw new Error((data as ApiErr).error || `Request failed (${res.status})`);
+          const msg = (data as ApiErr).error || "";
+          throw new Error(/not found/i.test(msg) ? "NOT_FOUND" : msg || `Request failed (${res.status})`);
         }
 
         const ok = data as ApiOk;
@@ -114,7 +119,7 @@ export default function TrackPage() {
             status: a.payload?.to ?? a.status ?? shipment.status,
             location: a.location ?? null,
             message:
-              a.type === "status_change"
+              a.type === "status_changed" || a.type === "status_change"
                 ? `Status changed from ${a.payload?.from} to ${a.payload?.to}`
                 : a.message ?? a.type,
           }));
@@ -151,10 +156,10 @@ export default function TrackPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     clearPoll();
-    await fetchEvents(trackingNo);
+    await fetchEvents(trackingNo.trim());
     // start 15s polling after a successful load
     pollRef.current = setInterval(
-      () => fetchEvents(trackingNo, { silent: true }),
+      () => fetchEvents(trackingNo.trim(), { silent: true }),
       15000
     );
   }
@@ -199,35 +204,17 @@ export default function TrackPage() {
           name="description"
           content="Track any Cross Border Cart shipment in real-time."
         />
-        <meta name="robots" content="noindex" />
+        <link rel="canonical" href="https://crossbordercart.com/track" />
       </Head>
 
       <div
         style={{
-          background: "#f7fafc",
+          background: CBC.ivory,
           minHeight: "100vh",
-          fontFamily: "Inter, Arial, sans-serif",
+          fontFamily: "Inter, system-ui, -apple-system, sans-serif",
         }}
       >
-        {/* Top bar */}
-        <nav style={nav}>
-          <div style={brand}>
-            <span style={{ color: "#21d2b8" }}>MyUS</span> Delivery
-          </div>
-          {trackingNo && (
-            <a
-              href={`/track/${encodeURIComponent(trackingNo)}`}
-              style={{
-                color: "#cfe8ff",
-                fontWeight: 800,
-                textDecoration: "none",
-              }}
-              title="Open detailed tracking page"
-            >
-              View full details →
-            </a>
-          )}
-        </nav>
+        <SiteHeader />
 
         {/* Content */}
         <main
@@ -245,7 +232,7 @@ export default function TrackPage() {
               marginBottom: 18,
             }}
           >
-            Enter your tracking number to see live updates and delivery history.
+            Enter your CBC tracking number to see where your shipment is. No login needed — you can share this page with family.
           </p>
 
           <form onSubmit={onSubmit} style={formRow}>
@@ -285,7 +272,20 @@ export default function TrackPage() {
           {/* Error */}
           {error ? (
             <div style={errorBox}>
-              <strong>Couldn’t fetch tracking:</strong> {error}
+              {error === "NOT_FOUND" ? (
+                <>
+                  <strong style={{ color: CBC.navy }}>We couldn&apos;t find that tracking number.</strong>
+                  <div style={{ color: CBC.muted, fontSize: 14, marginTop: 4 }}>
+                    Check it and try again. New shipments can take a few hours to appear. Still stuck?{" "}
+                    <a href="https://wa.me/971525350353" style={{ color: CBC.goldText, fontWeight: 700 }}>WhatsApp us</a> with your number.
+                  </div>
+                </>
+              ) : (
+                <>
+                  <strong style={{ color: "#b42318" }}>Couldn&apos;t load tracking right now.</strong>
+                  <div style={{ color: CBC.muted, fontSize: 14, marginTop: 4 }}>Please try again in a moment.</div>
+                </>
+              )}
             </div>
           ) : null}
 
@@ -304,7 +304,7 @@ export default function TrackPage() {
                   <div
                     style={{
                       fontWeight: 900,
-                      color: "#1b2a46",
+                      color: CBC.navy,
                       fontSize: 18,
                     }}
                   >
@@ -351,6 +351,14 @@ export default function TrackPage() {
                 ) : null}
               </section>
 
+              {trackingNo && (
+                <div style={{ marginTop: 10, fontSize: 14 }}>
+                  <Link href={`/track/${encodeURIComponent(trackingNo.trim())}`} style={{ color: CBC.goldText, fontWeight: 700, textDecoration: "none" }}>
+                    View full details →
+                  </Link>
+                </div>
+              )}
+
               <h2 style={{ ...h2, marginTop: 28 }}>History</h2>
               <ol style={timeline}>
                 {events.map((e, i) => (
@@ -369,7 +377,7 @@ export default function TrackPage() {
                         <div
                           style={{
                             fontWeight: 800,
-                            color: "#1b2a46",
+                            color: CBC.navy,
                           }}
                         >
                           {prettyStatus(e.status)}
@@ -419,6 +427,7 @@ export default function TrackPage() {
             </div>
           )}
         </main>
+        <SiteFooter />
       </div>
 
       <style jsx>{`
@@ -490,31 +499,28 @@ function prettyStatus(s?: string) {
   return s.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
-/* --- styles --- */
-const nav: React.CSSProperties = {
-  background: "linear-gradient(180deg, #0e1e36 0%, #132844 100%)",
-  color: "#fff",
-  padding: "14px 22px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  boxShadow: "0 8px 28px rgba(9, 32, 58, 0.28)",
-};
-const brand: React.CSSProperties = {
-  fontWeight: 900,
-  fontSize: 24,
-  letterSpacing: 0.5,
+/* --- styles (CBC navy & gold) --- */
+const CBC = {
+  navy: "#0F2340",
+  gold: "#C9A227",
+  goldDark: "#A8841A",
+  goldText: "#7A5E0F",
+  goldSoft: "#F3E7C9",
+  ivory: "#FBF8F2",
+  ink: "#1C2436",
+  muted: "#68707F",
+  line: "#EAE3D2",
 };
 const h1: React.CSSProperties = {
   fontWeight: 900,
   fontSize: 36,
-  color: "#1b2a46",
+  color: CBC.navy,
   marginTop: 12,
 };
 const h2: React.CSSProperties = {
   fontWeight: 900,
   fontSize: 20,
-  color: "#1b2a46",
+  color: CBC.navy,
 };
 
 const formRow: React.CSSProperties = {
@@ -529,7 +535,7 @@ const input: React.CSSProperties = {
   minWidth: 260,
   height: 46,
   borderRadius: 10,
-  border: "1px solid #dbe4f2",
+  border: `1.5px solid ${CBC.line}`,
   background: "#fff",
   padding: "0 14px",
   fontSize: 16,
@@ -541,16 +547,16 @@ const button: React.CSSProperties = {
   padding: "0 18px",
   borderRadius: 10,
   border: "none",
-  background: "#2179e8",
+  background: `linear-gradient(155deg, ${CBC.gold}, ${CBC.goldDark})`,
   color: "#fff",
   fontWeight: 800,
   cursor: "pointer",
-  boxShadow: "0 10px 24px rgba(33, 121, 232, 0.25)",
+  boxShadow: "0 10px 24px rgba(168, 132, 26, 0.25)",
 };
 const copyBtn: React.CSSProperties = {
   border: "none",
   background: "transparent",
-  color: "#2179e8",
+  color: CBC.goldText,
   fontWeight: 800,
   cursor: "pointer",
   padding: 0,
@@ -566,7 +572,7 @@ const summaryCard: React.CSSProperties = {
   marginTop: 18,
   background: "#fff",
   borderRadius: 14,
-  border: "1px solid #e8eef7",
+  border: `1px solid ${CBC.line}`,
   boxShadow: "0 8px 22px rgba(26, 42, 68, 0.08)",
   padding: 16,
 };
@@ -585,15 +591,15 @@ const dot: React.CSSProperties = {
   width: 10,
   height: 10,
   borderRadius: 999,
-  background: "#21d2b8",
+  background: CBC.gold,
   marginTop: 10,
-  boxShadow: "0 0 0 3px #c8f6ee",
+  boxShadow: `0 0 0 3px ${CBC.goldSoft}`,
 };
 const emptyCard: React.CSSProperties = {
   marginTop: 28,
   background: "#fff",
   borderRadius: 14,
-  border: "1px solid #e8eef7",
+  border: `1px solid ${CBC.line}`,
   padding: 22,
   textAlign: "center",
   color: "#4a5d83",

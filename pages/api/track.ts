@@ -91,10 +91,15 @@ export default async function handler(
 
   const { trackingNo, tracking, limit } = req.query;
 
-  const trackingNumber =
+  // Customers paste numbers with spaces or in lower case: normalise before looking up.
+  const trackingNumber = String(
     (Array.isArray(trackingNo) ? trackingNo[0] : trackingNo) ||
     (Array.isArray(tracking) ? tracking[0] : tracking) ||
-    "";
+    ""
+  )
+    .trim()
+    .replace(/\s+/g, "")
+    .slice(0, 64);
 
   if (!trackingNumber || !trackingNumber.toString().trim()) {
     return res.status(400).json({ error: "Missing tracking parameter" });
@@ -108,16 +113,33 @@ export default async function handler(
   let shipmentDoc: any | null = null;
   let packageDoc: any | null = null;
 
-  // 1) Try shipment
-  shipmentDoc = await Shipment.findOne({ trackingNumber }).lean().catch(() => null);
+  // Exact match first (uses the index), then a case-insensitive exact match.
+  const ci = new RegExp(`^${trackingNumber.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+  const findOne = async (model: any, fields: string[]) => {
+    for (const val of [trackingNumber, ci]) {
+      const doc = await model
+        .findOne({ $or: fields.map((f) => ({ [f]: val })) })
+        .lean()
+        .catch(() => null);
+      if (doc) return doc;
+    }
+    return null;
+  };
+
+  // 1) Try shipment (CBC tracking number, or the original package's tracking number)
+  shipmentDoc = await findOne(Shipment, ["trackingNumber", "packageTrackingNumber"]);
 
   // 2) Try package if no shipment
   if (!shipmentDoc) {
-    packageDoc = await PackageModel.findOne({ tracking: trackingNumber }).lean().catch(() => null);
+    packageDoc = await findOne(PackageModel, ["tracking"]);
   }
 
-  // 3) Pull events from TrackingEvent collection (THIS is the missing part)
-  const tevents = await TrackingEvent.find({ trackingNo: trackingNumber })
+  // Events are stored under the exact number on the document we found.
+  const eventKey: string =
+    shipmentDoc?.trackingNumber || packageDoc?.tracking || trackingNumber;
+
+  // 3) Pull events from TrackingEvent collection
+  const tevents = await TrackingEvent.find({ trackingNo: { $in: Array.from(new Set([eventKey, trackingNumber])) } })
     .sort({ createdAt: -1 })
     .limit(maxLimit)
     .lean()

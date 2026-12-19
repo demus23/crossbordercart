@@ -1,6 +1,6 @@
 // pages/api/track/[trackingNo].ts
 import type { NextApiRequest, NextApiResponse } from "next";
-import handler from ".."; // re-use main handler
+import handler from "../track"; // re-use pages/api/track.ts (".." pointed at pages/api/index.ts)
 
 export default function bySlug(req: NextApiRequest, res: NextApiResponse) {
   // /api/track/ABC123 -> /api/track?trackingNo=ABC123
