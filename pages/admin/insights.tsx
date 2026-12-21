@@ -109,6 +109,22 @@ export default function AdminInsights() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [ga4Msg, setGa4Msg] = useState<string | null>(null);
+  const [ga4Busy, setGa4Busy] = useState(false);
+  const backfillGa4 = async () => {
+    if (!window.confirm("Send purchases since 11 Dec that never reached Google Analytics?")) return;
+    setGa4Busy(true); setGa4Msg(null);
+    try {
+      const r = await fetch("/api/admin/ga4-backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const d = await r.json();
+      setGa4Msg(d.ok ? `Sent ${d.sent} of ${d.found} missed purchases to GA4${d.failed ? ` (${d.failed} failed — try again later)` : ""}.` : d.error || "Failed");
+    } catch {
+      setGa4Msg("Network error — try again.");
+    } finally {
+      setGa4Busy(false);
+    }
+  };
+
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
@@ -135,8 +151,12 @@ export default function AdminInsights() {
         <div className="d-flex gap-2 align-items-center">
           <Form.Control type="month" size="sm" value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} style={{ width: 170 }} />
           <Button size="sm" variant="outline-primary" onClick={load} disabled={loading}>Refresh</Button>
+          <Button size="sm" variant="outline-secondary" onClick={backfillGa4} disabled={ga4Busy} title="Resend purchases that never reached Google Analytics">
+            {ga4Busy ? "Sending…" : "Send missed purchases to GA4"}
+          </Button>
         </div>
       </div>
+      {ga4Msg && <Alert variant="info" className="small" onClose={() => setGa4Msg(null)} dismissible>{ga4Msg}</Alert>}
 
       {error && <Alert variant="danger">{error}</Alert>}
       {loading && !data && <div className="text-center py-5"><Spinner animation="border" size="sm" /></div>}

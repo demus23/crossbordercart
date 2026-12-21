@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "../../auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
+import { gaIdsFromRequest } from "@/lib/gaCookies";
 import mongoose from "mongoose";
 import { Payment } from "@/lib/models/Payment";
 import { stripe } from "@/lib/stripe";
@@ -65,8 +66,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     mode: "payment",
     success_url: `${appBase}/account/invoices?paid=${encodeURIComponent(inv.invoiceNo)}`,
     cancel_url: `${appBase}/account/invoices?cancel=${encodeURIComponent(inv.invoiceNo)}`,
-    metadata: { invoiceNo },
-    payment_intent_data: { metadata: { invoiceNo } },
+    // GA ids let the webhook credit this sale to the customer's traffic source.
+    metadata: { invoiceNo, ...gaIdsFromRequest(req) },
+    payment_intent_data: { metadata: { invoiceNo, ...gaIdsFromRequest(req) } },
     line_items: [
       {
         quantity: 1,

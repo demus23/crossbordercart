@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
+import { gaIdsFromRequest } from "@/lib/gaCookies";
 import mongoose from "mongoose";
 import { Payment } from "@/lib/models/Payment";
 import { stripe } from "@/lib/stripe";
@@ -75,8 +76,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     customer_email: userEmail || undefined,
-    metadata: { invoiceNo },
-    payment_intent_data: { metadata: { invoiceNo } },
+    // GA ids let the webhook credit this sale to the customer's traffic source.
+    metadata: { invoiceNo, ...gaIdsFromRequest(req) },
+    payment_intent_data: { metadata: { invoiceNo, ...gaIdsFromRequest(req) } },
     line_items: [
       {
         quantity: 1,

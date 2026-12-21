@@ -2,6 +2,7 @@
 // POST { t: accessToken, agree: true }
 import type { NextApiRequest, NextApiResponse } from "next";
 import dbConnect from "@/lib/dbConnect";
+import { gaIdsFromRequest } from "@/lib/gaCookies";
 import { BuyForMeOrder } from "@/lib/models/BuyForMeOrder";
 import { isOfferExpired, orderTotal, tokenMatches } from "@/lib/buyForMe";
 
@@ -39,7 +40,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ? [{ quantity: 1, price_data: { currency: "aed", product_data: { name, ...(description ? { description } : {}) }, unit_amount: toStripeAmount(amount) } }]
       : [];
 
-  const meta = { purpose: "buy_for_me", buyForMeOrderId: String(o._id), orderNo: o.orderNo };
+  const meta = { purpose: "buy_for_me", buyForMeOrderId: String(o._id), orderNo: o.orderNo, ...gaIdsFromRequest(req) };
   const cs = await stripe.checkout.sessions.create({
     mode: "payment",
     customer_email: o.email,

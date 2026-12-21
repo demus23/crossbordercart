@@ -139,6 +139,8 @@ async function getEmailNameAndItemsFromPI(
 /**
  * GA4 `purchase` once per paid invoice/quote, whichever Stripe event arrives first
  * (checkout.session.completed and payment_intent.succeeded can both fire).
+ * Logged as sent ONLY when Google accepted it (details.delivered: true); otherwise it's
+ * logged as pending so /api/admin/ga4-backfill can send it later.
  * Never throws — analytics must not affect payment processing.
  */
 async function recordGa4Purchase(opts: {
@@ -147,24 +149,43 @@ async function recordGa4Purchase(opts: {
   currency: string | null | undefined;
   itemName: string;
   clientKey?: string;
+  meta?: Stripe.Metadata | null; // carries ga_client_id / ga_session_id from checkout
 }) {
   try {
-    const sent = await Activity.exists({ action: "ga4.purchase.sent", entity: "payment", entityId: opts.transactionId });
+    const sent = await Activity.exists({
+      action: "ga4.purchase.sent",
+      entity: "payment",
+      entityId: opts.transactionId,
+      "details.delivered": true,
+    });
     if (sent) return;
-    await sendGa4Purchase({
+    const delivered = await sendGa4Purchase({
       transactionId: opts.transactionId,
       value: fromStripeAmount(opts.amountMinor),
       currency: (opts.currency || "aed").toUpperCase(),
       itemName: opts.itemName,
+      gaClientId: opts.meta?.ga_client_id,
+      gaSessionId: opts.meta?.ga_session_id,
       clientKey: opts.clientKey,
     });
-    await Activity.create({
-      action: "ga4.purchase.sent",
-      entity: "payment",
-      entityId: opts.transactionId,
-      details: { amountMinor: opts.amountMinor, currency: opts.currency },
-      createdAt: new Date(),
-    });
+    await Activity.updateOne(
+      { action: "ga4.purchase.sent", entity: "payment", entityId: opts.transactionId },
+      {
+        $set: {
+          details: {
+            amountMinor: opts.amountMinor,
+            currency: opts.currency,
+            itemName: opts.itemName,
+            clientKey: opts.clientKey || null,
+            gaClientId: opts.meta?.ga_client_id || null,
+            gaSessionId: opts.meta?.ga_session_id || null,
+            delivered,
+          },
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
   } catch (e) {
     console.warn("[stripe webhook] GA4 purchase skipped:", (e as Error).message);
   }
@@ -227,6 +248,7 @@ export default async function handler(
               currency: cs.currency,
               itemName: "Shipping quote",
               clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+              meta: cs.metadata,
             });
           }
           break;
@@ -246,6 +268,7 @@ export default async function handler(
               currency: cs.currency,
               itemName: "Buy For Me",
               clientKey: cs.customer_details?.email || undefined,
+              meta: cs.metadata,
             });
           }
           break;
@@ -257,7 +280,20 @@ export default async function handler(
         console.log("🔥 CHECKOUT METADATA:", cs.metadata);
 
         if (!invoiceNo) {
-          console.warn("❌ Checkout session missing invoiceNo:", cs.id);
+          // Not a CBC invoice (e.g. a Payment Link made in the Stripe dashboard): still count
+          // the revenue in GA4. Keyed on the PaymentIntent so payment_intent.succeeded can't double it.
+          console.warn("Checkout session without invoiceNo:", cs.id);
+          if (cs.mode === "payment" && cs.payment_status === "paid" && (cs.amount_total || 0) > 0) {
+            const piId = typeof cs.payment_intent === "string" ? cs.payment_intent : cs.payment_intent?.id;
+            await recordGa4Purchase({
+              transactionId: `stripe-${piId || cs.id}`,
+              amountMinor: cs.amount_total,
+              currency: cs.currency,
+              itemName: cs.payment_link ? "Stripe payment link" : "Stripe payment",
+              clientKey: cs.customer_details?.email || undefined,
+              meta: cs.metadata,
+            });
+          }
           break;
         }
 
@@ -292,6 +328,7 @@ export default async function handler(
             currency: cs.currency,
             itemName: "Shipment",
             clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+            meta: cs.metadata,
           });
         }
 
@@ -322,7 +359,16 @@ export default async function handler(
         console.log("🔥 PI METADATA:", pi.metadata);
 
         if (!invoiceNo) {
-          console.warn("❌ payment_intent.succeeded missing invoiceNo:", pi.id);
+          // Not a CBC invoice: still count the revenue in GA4 (same key as the checkout branch).
+          console.warn("payment_intent.succeeded without invoiceNo:", pi.id);
+          await recordGa4Purchase({
+            transactionId: `stripe-${pi.id}`,
+            amountMinor: pi.amount_received ?? pi.amount,
+            currency: pi.currency,
+            itemName: "Stripe payment",
+            clientKey: pi.receipt_email || (typeof pi.customer === "string" ? pi.customer : undefined),
+            meta: pi.metadata,
+          });
           break;
         }
 
@@ -371,6 +417,7 @@ export default async function handler(
           currency: pi.currency,
           itemName: "Shipment",
           clientKey: pi.metadata?.userId || (typeof pi.customer === "string" ? pi.customer : undefined),
+          meta: pi.metadata,
         });
 
         await Activity.create({

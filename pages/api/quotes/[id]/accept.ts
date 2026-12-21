@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 import mongoose from "mongoose";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
+import { gaIdsFromRequest } from "@/lib/gaCookies";
 import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 import { isExpired, quoteTotal } from "@/lib/quotes";
 import { countryName } from "@/lib/countries";
@@ -72,6 +73,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       quoteRequestId: id,
       quoteNo: q.quoteNo,
       userId: String(session.user.id),
+      ...gaIdsFromRequest(req), // credits the sale to the customer's traffic source in GA4
     },
     payment_intent_data: {
       metadata: { purpose: "shipping_quote", quoteRequestId: id, quoteNo: q.quoteNo },
