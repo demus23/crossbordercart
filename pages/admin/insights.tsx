@@ -112,12 +112,20 @@ export default function AdminInsights() {
   const [ga4Msg, setGa4Msg] = useState<string | null>(null);
   const [ga4Busy, setGa4Busy] = useState(false);
   const backfillGa4 = async () => {
-    if (!window.confirm("Send purchases since 11 Dec that never reached Google Analytics?")) return;
     setGa4Busy(true); setGa4Msg(null);
     try {
-      const r = await fetch("/api/admin/ga4-backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      const d = await r.json();
-      setGa4Msg(d.ok ? `Sent ${d.sent} of ${d.found} missed purchases to GA4${d.failed ? ` (${d.failed} failed — try again later)` : ""}.` : d.error || "Failed");
+      // 1) Report first — nothing changes yet.
+      const rep = await (await fetch("/api/admin/ga4-backfill")).json();
+      if (!rep.ok) { setGa4Msg(rep.error || "Failed"); return; }
+      const older = rep.tooOldForGa4 + rep.legacyUndelivered;
+      if (!rep.canSendNow) {
+        setGa4Msg(`Nothing to resend now.${older ? ` ${older} older purchase(s) are past GA4's 72-hour limit and will be handled in the historical reconciliation.` : ""}`);
+        return;
+      }
+      if (!window.confirm(`${rep.canSendNow} purchase(s) from the last 72 hours didn't reach GA4. Send them now, dated to when they were paid?`)) return;
+      // 2) Send only those.
+      const d = await (await fetch("/api/admin/ga4-backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+      setGa4Msg(d.ok ? `Sent ${d.delivered} of ${d.tried} to GA4${d.failed ? ` (${d.failed} failed — try again later)` : ""}${d.invalid ? `, ${d.invalid} invalid` : ""}.` : d.error || "Failed");
     } catch {
       setGa4Msg("Network error — try again.");
     } finally {
@@ -151,8 +159,8 @@ export default function AdminInsights() {
         <div className="d-flex gap-2 align-items-center">
           <Form.Control type="month" size="sm" value={month} onChange={(e) => setMonth(e.target.value || thisMonth())} style={{ width: 170 }} />
           <Button size="sm" variant="outline-primary" onClick={load} disabled={loading}>Refresh</Button>
-          <Button size="sm" variant="outline-secondary" onClick={backfillGa4} disabled={ga4Busy} title="Resend purchases that never reached Google Analytics">
-            {ga4Busy ? "Sending…" : "Send missed purchases to GA4"}
+          <Button size="sm" variant="outline-secondary" onClick={backfillGa4} disabled={ga4Busy} title="Shows purchases that didn't reach Google Analytics, then asks before sending">
+            {ga4Busy ? "Checking…" : "Check missed GA4 purchases"}
           </Button>
         </div>
       </div>

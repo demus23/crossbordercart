@@ -13,7 +13,7 @@ import OrderConfirmationEmail from "@/emails/OrderConfirmation";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
 import { markQuotePaid } from "@/lib/quotePayments";
 import { markBuyForMePaid } from "@/lib/buyForMe";
-import { sendGa4Purchase } from "@/lib/ga4Server";
+import { recordGa4Purchase, Ga4PurchaseInput } from "@/lib/ga4Purchases";
 
 export const config = {
   api: { bodyParser: false },
@@ -136,60 +136,8 @@ async function getEmailNameAndItemsFromPI(
   return { email, name, items };
 }
 
-/**
- * GA4 `purchase` once per paid invoice/quote, whichever Stripe event arrives first
- * (checkout.session.completed and payment_intent.succeeded can both fire).
- * Logged as sent ONLY when Google accepted it (details.delivered: true); otherwise it's
- * logged as pending so /api/admin/ga4-backfill can send it later.
- * Never throws — analytics must not affect payment processing.
- */
-async function recordGa4Purchase(opts: {
-  transactionId: string;
-  amountMinor: number | null | undefined;
-  currency: string | null | undefined;
-  itemName: string;
-  clientKey?: string;
-  meta?: Stripe.Metadata | null; // carries ga_client_id / ga_session_id from checkout
-}) {
-  try {
-    const sent = await Activity.exists({
-      action: "ga4.purchase.sent",
-      entity: "payment",
-      entityId: opts.transactionId,
-      "details.delivered": true,
-    });
-    if (sent) return;
-    const delivered = await sendGa4Purchase({
-      transactionId: opts.transactionId,
-      value: fromStripeAmount(opts.amountMinor),
-      currency: (opts.currency || "aed").toUpperCase(),
-      itemName: opts.itemName,
-      gaClientId: opts.meta?.ga_client_id,
-      gaSessionId: opts.meta?.ga_session_id,
-      clientKey: opts.clientKey,
-    });
-    await Activity.updateOne(
-      { action: "ga4.purchase.sent", entity: "payment", entityId: opts.transactionId },
-      {
-        $set: {
-          details: {
-            amountMinor: opts.amountMinor,
-            currency: opts.currency,
-            itemName: opts.itemName,
-            clientKey: opts.clientKey || null,
-            gaClientId: opts.meta?.ga_client_id || null,
-            gaSessionId: opts.meta?.ga_session_id || null,
-            delivered,
-          },
-          createdAt: new Date(),
-        },
-      },
-      { upsert: true }
-    );
-  } catch (e) {
-    console.warn("[stripe webhook] GA4 purchase skipped:", (e as Error).message);
-  }
-}
+/** Stripe customer id only — emails are never used for analytics ids. */
+const stripeCustomerId = (c: unknown) => (typeof c === "string" ? c : (c as any)?.id) || undefined;
 
 export default async function handler(
   req: NextApiRequest,
@@ -220,6 +168,16 @@ export default async function handler(
 
   await dbConnect();
 
+  // GA4 purchases are queued while the event is processed and sent only AFTER every CBC
+  // record is saved, so analytics can never delay, break or roll back a payment.
+  const ga4Queue: Ga4PurchaseInput[] = [];
+  const queueGa4Purchase = (
+    job: Omit<Ga4PurchaseInput, "gaClientId" | "gaSessionId"> & { meta?: Stripe.Metadata | null }
+  ) => {
+    const { meta, ...rest } = job;
+    ga4Queue.push({ ...rest, paidAt: new Date(), gaClientId: meta?.ga_client_id, gaSessionId: meta?.ga_session_id });
+  };
+
   try {
     console.log("🔥 STRIPE WEBHOOK RECEIVED:", event.type);
 
@@ -242,12 +200,12 @@ export default async function handler(
         if (cs.metadata?.purpose === "shipping_quote" && cs.metadata?.quoteRequestId) {
           if (cs.payment_status === "paid") {
             await markQuotePaid(cs.metadata.quoteRequestId, cs.id);
-            await recordGa4Purchase({
+            queueGa4Purchase({
               transactionId: `quote-${cs.metadata.quoteRequestId}`,
               amountMinor: cs.amount_total,
               currency: cs.currency,
               itemName: "Shipping quote",
-              clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+              clientKey: cs.metadata?.userId || stripeCustomerId(cs.customer),
               meta: cs.metadata,
             });
           }
@@ -262,12 +220,12 @@ export default async function handler(
               cs.id,
               cs.amount_total != null ? fromStripeAmount(cs.amount_total) : undefined
             );
-            await recordGa4Purchase({
+            queueGa4Purchase({
               transactionId: `bfm-${cs.metadata.buyForMeOrderId}`,
               amountMinor: cs.amount_total,
               currency: cs.currency,
               itemName: "Buy For Me",
-              clientKey: cs.customer_details?.email || undefined,
+              clientKey: cs.metadata?.userId || stripeCustomerId(cs.customer),
               meta: cs.metadata,
             });
           }
@@ -285,12 +243,12 @@ export default async function handler(
           console.warn("Checkout session without invoiceNo:", cs.id);
           if (cs.mode === "payment" && cs.payment_status === "paid" && (cs.amount_total || 0) > 0) {
             const piId = typeof cs.payment_intent === "string" ? cs.payment_intent : cs.payment_intent?.id;
-            await recordGa4Purchase({
+            queueGa4Purchase({
               transactionId: `stripe-${piId || cs.id}`,
               amountMinor: cs.amount_total,
               currency: cs.currency,
               itemName: cs.payment_link ? "Stripe payment link" : "Stripe payment",
-              clientKey: cs.customer_details?.email || undefined,
+              clientKey: cs.metadata?.userId || stripeCustomerId(cs.customer),
               meta: cs.metadata,
             });
           }
@@ -322,12 +280,12 @@ export default async function handler(
         });
 
         if (cs.payment_status === "paid") {
-          await recordGa4Purchase({
+          queueGa4Purchase({
             transactionId: invoiceNo,
             amountMinor: cs.amount_total,
             currency: cs.currency,
             itemName: "Shipment",
-            clientKey: cs.metadata?.userId || cs.customer_details?.email || undefined,
+            clientKey: cs.metadata?.userId || stripeCustomerId(cs.customer),
             meta: cs.metadata,
           });
         }
@@ -361,12 +319,12 @@ export default async function handler(
         if (!invoiceNo) {
           // Not a CBC invoice: still count the revenue in GA4 (same key as the checkout branch).
           console.warn("payment_intent.succeeded without invoiceNo:", pi.id);
-          await recordGa4Purchase({
+          queueGa4Purchase({
             transactionId: `stripe-${pi.id}`,
             amountMinor: pi.amount_received ?? pi.amount,
             currency: pi.currency,
             itemName: "Stripe payment",
-            clientKey: pi.receipt_email || (typeof pi.customer === "string" ? pi.customer : undefined),
+            clientKey: pi.metadata?.userId || stripeCustomerId(pi.customer),
             meta: pi.metadata,
           });
           break;
@@ -411,12 +369,12 @@ export default async function handler(
           stripePaymentIntentId: pi.id,
         });
 
-        await recordGa4Purchase({
+        queueGa4Purchase({
           transactionId: invoiceNo,
           amountMinor: pi.amount_received ?? pi.amount,
           currency: pi.currency,
           itemName: "Shipment",
-          clientKey: pi.metadata?.userId || (typeof pi.customer === "string" ? pi.customer : undefined),
+          clientKey: pi.metadata?.userId || stripeCustomerId(pi.customer),
           meta: pi.metadata,
         });
 
@@ -617,6 +575,15 @@ export default async function handler(
       details: { type: event.type },
       createdAt: new Date(),
     });
+
+    // Payment is fully recorded. Now report to GA4 — failures are logged in the
+    // Ga4Purchase ledger and never change the response Stripe gets.
+    for (const job of ga4Queue) {
+      const outcome = await recordGa4Purchase(job);
+      if (outcome !== "delivered" && outcome !== "already-handled") {
+        console.warn("[stripe webhook] GA4 purchase not delivered", { tx: job.transactionId, outcome });
+      }
+    }
 
     return res.status(200).json({ received: true });
   } catch (err: any) {
