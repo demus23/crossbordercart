@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "../auth/[...nextauth]";
 import { dbConnect } from "@/lib/mongoose"; // keep your original util
 import Transaction from "@/lib/models/Transaction";
+import { Payment } from "@/lib/models/Payment";
+import { gaIdsFromRequest } from "@/lib/gaCookies";
 import User from "@/lib/models/User";
 import Stripe from "stripe";
 import mongoose from "mongoose";
@@ -36,16 +38,23 @@ export default async function handler(
       description = "Payment",
       forUserId,
       forEmail,
-      invoiceNo, // optional
+      invoiceNo, // required: the CBC invoice this link pays
     } = (req.body as any) || {};
 
-    const amtNum = Number(amount);
-    if (!Number.isFinite(amtNum) || amtNum <= 0) {
-      return res.status(400).json({ error: "Valid amount is required" });
+    // Every CBC payment link must belong to a CBC invoice, so the payment is always
+    // reconciled automatically (never "unmatched").
+    const invNo = String(invoiceNo || "").trim();
+    if (!invNo) {
+      return res.status(400).json({ error: "invoiceNo is required — create the invoice first, then the payment link" });
     }
-    const currency = String(rawCurrency || "AED").toLowerCase();
 
     await dbConnect();
+
+    const invoice: any = await Payment.findOne({ invoiceNo: invNo }).lean();
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    if (["succeeded", "refunded"].includes(String(invoice.status))) {
+      return res.status(409).json({ error: "This invoice is already paid" });
+    }
 
     const isAdmin = ["admin", "superadmin"].includes(String(sUser?.role || "").toLowerCase());
 
@@ -72,6 +81,32 @@ export default async function handler(
     }
     if (!userId) return res.status(400).json({ error: "Could not determine current user id" });
 
+    // Customers can only pay their own invoices; admins can create a link for any invoice.
+    const invoiceUserId = invoice.user ? String(invoice.user) : "";
+    if (!isAdmin && invoiceUserId && invoiceUserId !== userId) {
+      return res.status(403).json({ error: "This invoice belongs to another account" });
+    }
+    if (invoiceUserId) userId = invoiceUserId;
+
+    // The amount always comes from the invoice, never from the browser.
+    const invoiceMinor = Math.round(Number(invoice.amount || 0));
+    const amtNum = invoiceMinor / 100;
+    if (!Number.isFinite(amtNum) || amtNum <= 0) {
+      return res.status(400).json({ error: "Invoice has no payable amount" });
+    }
+    if (isAdmin && amount != null && Math.round(Number(amount) * 100) !== invoiceMinor) {
+      return res.status(400).json({ error: `Amount must match the invoice (${amtNum.toFixed(2)}). Change the invoice instead.` });
+    }
+    const currency = String(invoice.currency || rawCurrency || "AED").toLowerCase();
+    const refMeta: Record<string, string> = {
+      txId: "",
+      userId,
+      invoiceNo: invNo,
+      source: "paylink",
+      ...(invoice.shipmentId ? { shipmentId: String(invoice.shipmentId) } : {}),
+      ...gaIdsFromRequest(req),
+    };
+
     // Reuse provided txId or create a new one
     const txId = rawTxId
       ? new mongoose.Types.ObjectId(String(rawTxId))
@@ -89,7 +124,8 @@ export default async function handler(
     const success_url = `${base}/invoices?paid=1&tx=${txId.toString()}&session_id={CHECKOUT_SESSION_ID}`;
     const cancel_url = `${base}/invoices?canceled=1&tx=${txId.toString()}`;
 
-    const cents = Math.round(amtNum * 100);
+    const cents = invoiceMinor;
+    refMeta.txId = txId.toString();
 
     // Create Checkout Session (no apiVersion specified to avoid TS literal mismatch)
     const checkout = await stripe.checkout.sessions.create(
@@ -102,29 +138,17 @@ export default async function handler(
             price_data: {
               currency,
               product_data: {
-                name: description || `Payment ${invoiceNo ? `for ${invoiceNo}` : ""}`.trim(),
+                name: invoice.description || description || `Invoice ${invNo}`,
               },
               unit_amount: cents,
             },
             quantity: 1,
           },
         ],
-        payment_intent_data: {
-          metadata: {
-            txId: txId.toString(),
-            userId,
-            invoiceNo: invoiceNo || "",
-            source: "paylink",
-          },
-        },
-        metadata: {
-          txId: txId.toString(),
-          userId,
-          invoiceNo: invoiceNo || "",
-          source: "paylink",
-        },
+        payment_intent_data: { metadata: refMeta },
+        metadata: refMeta,
       },
-      { idempotencyKey: `paylink:${txId.toString()}` }
+      { idempotencyKey: `paylink:${txId.toString()}:${invNo}:${invoiceMinor}` }
     );
 
     // Upsert transaction as pending
@@ -139,7 +163,7 @@ export default async function handler(
           description,
           method: { type: "link" },
           processor: { name: "stripe", checkoutSessionId: checkout.id },
-          invoiceNo: invoiceNo || undefined,
+          invoiceNo: invNo,
         },
       },
       { upsert: true }

@@ -14,6 +14,7 @@ import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotifi
 import { markQuotePaid } from "@/lib/quotePayments";
 import { markBuyForMePaid } from "@/lib/buyForMe";
 import { recordGa4Purchase, Ga4PurchaseInput } from "@/lib/ga4Purchases";
+import { logUnmatchedPayment, markUnmatchedRefund, referenceForPaymentIntent } from "@/lib/paymentReconciliation";
 
 export const config = {
   api: { bodyParser: false },
@@ -238,11 +239,34 @@ export default async function handler(
         console.log("🔥 CHECKOUT METADATA:", cs.metadata);
 
         if (!invoiceNo) {
-          // Not a CBC invoice (e.g. a Payment Link made in the Stripe dashboard): still count
-          // the revenue in GA4. Keyed on the PaymentIntent so payment_intent.succeeded can't double it.
+          // No CBC reference (e.g. a Payment Link made in the Stripe dashboard). Log it for the
+          // admin to reconcile — never assigned automatically — and still count it in GA4,
+          // keyed on the PaymentIntent so payment_intent.succeeded can't double it.
           console.warn("Checkout session without invoiceNo:", cs.id);
           if (cs.mode === "payment" && cs.payment_status === "paid" && (cs.amount_total || 0) > 0) {
             const piId = typeof cs.payment_intent === "string" ? cs.payment_intent : cs.payment_intent?.id;
+            let description: string | null = null;
+            try {
+              const li = await stripe.checkout.sessions.listLineItems(cs.id, { limit: 3 });
+              description = li.data.map((d) => d.description).filter(Boolean).join(", ") || null;
+            } catch {}
+            await logUnmatchedPayment({
+              eventId: event.id,
+              eventType: event.type,
+              paymentIntentId: piId || null,
+              checkoutSessionId: cs.id,
+              paymentLinkId: typeof cs.payment_link === "string" ? cs.payment_link : cs.payment_link?.id || null,
+              customerId: stripeCustomerId(cs.customer) || null,
+              livemode: !!event.livemode,
+              amountMinor: cs.amount_total || 0,
+              currency: cs.currency || "aed",
+              paidAt: new Date((cs.created || Date.now() / 1000) * 1000),
+              description,
+              customerName: cs.customer_details?.name || null,
+              customerEmail: cs.customer_details?.email || cs.customer_email || null,
+              customerPhone: cs.customer_details?.phone || null,
+              metadata: cs.metadata,
+            });
             queueGa4Purchase({
               transactionId: `stripe-${piId || cs.id}`,
               amountMinor: cs.amount_total,
@@ -311,14 +335,38 @@ export default async function handler(
         // Quote payments are handled on checkout.session.completed.
         if (pi.metadata?.purpose === "shipping_quote" || pi.metadata?.purpose === "buy_for_me") break;
 
-        const invoiceNo = pi.metadata?.invoiceNo;
-        const shipmentId = pi.metadata?.shipmentId;
+        let invoiceNo: string | undefined = pi.metadata?.invoiceNo || undefined;
+        let shipmentId: string | undefined = pi.metadata?.shipmentId || undefined;
 
         console.log("🔥 PI METADATA:", pi.metadata);
 
         if (!invoiceNo) {
-          // Not a CBC invoice: still count the revenue in GA4 (same key as the checkout branch).
+          // Older CBC links put the invoice number only on the Checkout session — find it there.
+          const ref = await referenceForPaymentIntent(pi.id);
+          if (ref?.purpose) break; // quote / Buy For Me: handled on checkout.session.completed
+          if (ref?.invoiceNo) {
+            invoiceNo = ref.invoiceNo;
+            shipmentId = shipmentId || ref.shipmentId;
+          }
+        }
+
+        if (!invoiceNo) {
+          // No CBC reference: log for admin reconciliation (never assigned automatically),
+          // still count the revenue in GA4 (same key as the checkout branch).
           console.warn("payment_intent.succeeded without invoiceNo:", pi.id);
+          await logUnmatchedPayment({
+            eventId: event.id,
+            eventType: event.type,
+            paymentIntentId: pi.id,
+            customerId: stripeCustomerId(pi.customer) || null,
+            livemode: !!event.livemode,
+            amountMinor: pi.amount_received ?? pi.amount,
+            currency: pi.currency || "aed",
+            paidAt: new Date((pi.created || Date.now() / 1000) * 1000),
+            description: pi.description || null,
+            customerEmail: pi.receipt_email || null,
+            metadata: pi.metadata,
+          });
           queueGa4Purchase({
             transactionId: `stripe-${pi.id}`,
             amountMinor: pi.amount_received ?? pi.amount,
@@ -478,6 +526,11 @@ export default async function handler(
         }
 
         if (!invoiceNo) {
+          // Refund of an unmatched payment: keep the reconciliation row accurate.
+          const piId = typeof obj?.payment_intent === "string" ? obj.payment_intent : obj?.payment_intent?.id;
+          if (event.type === "charge.refunded" && piId) {
+            await markUnmatchedRefund(piId, Number(obj.amount_refunded || 0));
+          }
           console.warn("❌ Refund event missing invoiceNo:", event.type);
           break;
         }

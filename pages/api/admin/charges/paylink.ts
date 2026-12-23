@@ -32,13 +32,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const p = await Payment.findOne({ invoiceNo }).lean();
   if (!p) return res.status(404).json({ ok: false, error: "Payment not found" });
 
+  const shipmentId = (p as any).shipmentId ? String((p as any).shipmentId) : "";
+  const refMeta: Record<string, string> = shipmentId ? { invoiceNo, shipmentId } : { invoiceNo };
+
   const sessionObj = await stripe.checkout.sessions.create({
     mode: "payment",
     customer_email: email || undefined, // or use a Stripe customer id if you have one
     success_url: `${APP_ORIGIN}/account/invoices?paid=${encodeURIComponent(invoiceNo)}`,
     cancel_url: `${APP_ORIGIN}/account/invoices?cancel=${encodeURIComponent(invoiceNo)}`,
     allow_promotion_codes: false,
-    metadata: { invoiceNo },
+    // Reference on BOTH the session and the PaymentIntent, so every Stripe event for this
+    // payment is recognised as CBC invoice revenue (never "unmatched", never counted twice).
+    metadata: refMeta,
+    payment_intent_data: { metadata: refMeta },
     line_items: [
       {
         quantity: 1,

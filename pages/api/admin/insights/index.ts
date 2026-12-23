@@ -12,6 +12,7 @@ import UserModel from "@/lib/models/User";
 import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 import { BuyForMeOrder } from "@/lib/models/BuyForMeOrder";
 import { BusinessEnquiry } from "@/lib/models/BusinessEnquiry";
+import { UnmatchedPayment } from "@/lib/models/UnmatchedPayment";
 
 const DUBAI_OFFSET_MS = 4 * 3600 * 1000;
 
@@ -118,9 +119,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     BusinessEnquiry.find({ status: "won" }).select("monthlyValueAED").lean(),
   ]);
 
+  // ── Stripe payments with no CBC reference (all months): not in revenue until an admin links them.
+  const unmatchedOpen: any[] = await UnmatchedPayment.aggregate([
+    { $match: { status: { $in: ["open", "matching"] } } },
+    { $group: { _id: "$currency", n: { $sum: 1 }, amountMinor: { $sum: "$amountMinor" } } },
+  ]);
+
   return res.status(200).json({
     ok: true,
     month: label,
+    unmatchedPayments: {
+      count: unmatchedOpen.reduce((t, g) => t + g.n, 0),
+      totals: unmatchedOpen.map((g) => ({ currency: g._id, amount: r2(g.amountMinor / 100) })),
+    },
     kpis: {
       revenueAED: r2(revenue),
       grossProfitAED: r2(profit),

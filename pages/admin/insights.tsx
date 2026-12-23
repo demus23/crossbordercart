@@ -23,6 +23,7 @@ type Row = {
 };
 type Data = {
   month: string;
+  unmatchedPayments?: { count: number; totals: { currency: string; amount: number }[] };
   kpis: {
     revenueAED: number; grossProfitAED: number; marginPct: number | null; paidShipments: number;
     avgProfitPerShipmentAED: number | null; shipmentsMissingCost: number; payingCustomers: number; repeatCustomers: number;
@@ -165,6 +166,16 @@ export default function AdminInsights() {
         </div>
       </div>
       {ga4Msg && <Alert variant="info" className="small" onClose={() => setGa4Msg(null)} dismissible>{ga4Msg}</Alert>}
+      {!!data?.unmatchedPayments?.count && (
+        <Alert variant="warning" className="small d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span>
+            <strong>{data.unmatchedPayments.count} Stripe payment{data.unmatchedPayments.count > 1 ? "s" : ""}</strong> (
+            {data.unmatchedPayments.totals.map((t) => `${t.currency} ${t.amount.toLocaleString()}`).join(" + ")}) arrived without a CBC invoice and
+            {data.unmatchedPayments.count > 1 ? " aren't" : " isn't"} counted in revenue yet.
+          </span>
+          <a href="/admin/reconciliation" className="btn btn-sm btn-warning">Review</a>
+        </Alert>
+      )}
 
       {error && <Alert variant="danger">{error}</Alert>}
       {loading && !data && <div className="text-center py-5"><Spinner animation="border" size="sm" /></div>}
