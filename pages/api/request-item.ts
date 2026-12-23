@@ -9,6 +9,7 @@ import fs from "fs";
 import { Resend } from "resend";
 import { getTransporter } from "@/lib/email/nodemailer";
 import dbConnect from "@/lib/dbConnect";
+import { acquisitionFromRequest } from "@/lib/acquisition";
 import { BuyForMeOrder } from "@/lib/models/BuyForMeOrder";
 import { emailCustomerRequestReceived, generateAccessToken, generateOrderNo } from "@/lib/buyForMe";
 import { countries } from "@/utils/countries";
@@ -127,6 +128,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     await dbConnect();
     order = await BuyForMeOrder.create({
+      acquisition: acquisitionFromRequest(req, "web"),
       orderNo: generateOrderNo(),
       accessToken: generateAccessToken(),
       name: data.name,

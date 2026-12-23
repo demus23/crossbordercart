@@ -7,6 +7,8 @@ import mongoose, { Types } from "mongoose";
 import { Payment } from "@/lib/models/Payment";
 import { stripe } from "@/lib/stripe";
 import { Activity } from "@/lib/models/Activity";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { UnknownWhatsAppRef, acquisitionForNewInvoice, markWhatsAppRefUsed } from "@/lib/acquisitionStore";
 
 type AdminSession = { user?: { id?: string; role?: string; email?: string } } | null;
 
@@ -55,7 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const id = String(req.query.id || "");
   if (!isObjectId(id)) return res.status(400).json({ ok: false, error: "Invalid id" });
 
-  const { amount, currency = "AED", description = "Shipment charge" } = (req.body as any) || {};
+  const { amount, currency = "AED", description = "Shipment charge", whatsappRef, acquisitionChannel, acquisitionNote } = (req.body as any) || {};
   const amt = Number(amount);
   if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ ok: false, error: "Amount must be > 0" });
 
@@ -98,6 +100,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (!userId) return res.status(400).json({ ok: false, error: "Could not resolve user for this package" });
 
+    // Where this customer came from (WhatsApp ref / admin's choice / quote / account).
+    let acquisition = null;
+    try {
+      acquisition = await acquisitionForNewInvoice({ userId, shipmentId: undefined, whatsappRef, manualChannel: acquisitionChannel, manualNote: acquisitionNote });
+    } catch (e) {
+      if (e instanceof UnknownWhatsAppRef) return res.status(400).json({ ok: false, error: e.message });
+      console.warn("[bill] source lookup failed:", (e as Error)?.message);
+    }
+    const acqMeta = acquisitionStripeMeta(acquisition);
+
     const invoiceNo = await nextInvoiceNo(db);
     const amountMinor = Math.round(amt * 100);
     const appBase = baseUrlFromReq(req);
@@ -108,7 +120,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       customer_email: email,
       success_url: `${appBase}/account/invoices?paid=${encodeURIComponent(invoiceNo)}`,
       cancel_url: `${appBase}/admin/packages?cancel=${encodeURIComponent(invoiceNo)}`,
-      metadata: { invoiceNo, packageId: id },
+      metadata: { invoiceNo, packageId: id, ...acqMeta },
       line_items: [
         {
           quantity: 1,
@@ -119,7 +131,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           },
         },
       ],
-      payment_intent_data: { metadata: { invoiceNo, packageId: id } },
+      payment_intent_data: { metadata: { invoiceNo, packageId: id, ...acqMeta } },
     });
 
     // Create/Upsert the Payment row as pending
@@ -135,11 +147,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           status: "pending",
           method: { type: "card", label: "Checkout link" },
           stripeCheckoutSessionId: cs.id,
+          ...(acquisition ? { "metadata.acquisition": acquisition } : {}),
           createdAt: new Date(),
         },
       },
       { upsert: true }
     );
+    if (whatsappRef) await markWhatsAppRefUsed(whatsappRef, "invoice", invoiceNo);
 
     // Activity log
     try {

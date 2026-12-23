@@ -7,9 +7,11 @@ import type { NextApiRequest } from "next";
 const MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID || "G-3H0471HBRN";
 
 /** Returns Stripe-metadata-ready { ga_client_id, ga_session_id } (only the ones found). */
-export function gaIdsFromRequest(req: NextApiRequest): Record<string, string> {
+export function gaIdsFromRequest(req: Pick<NextApiRequest, "headers" | "cookies">): Record<string, string> {
   const out: Record<string, string> = {};
   const cookies = req.cookies || {};
+  // Respect the visitor's privacy choice: Global Privacy Control, or a future consent banner.
+  if (req.headers?.["sec-gpc"] === "1" || cookies.cbc_consent === "denied") return out;
 
   // _ga = "GA1.1.123456789.1700000000" -> client id "123456789.1700000000"
   const ga = String(cookies._ga || "");

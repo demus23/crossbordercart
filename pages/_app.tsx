@@ -11,7 +11,9 @@ import { MantineProvider } from "@mantine/core";
 import { ToastContainer } from "react-toastify";
 import CapacitorNative from "../components/CapacitorNative";
 import { useEffect } from "react";
+import { useRouter } from "next/router";
 import { trackLinkClick } from "../lib/analytics";
+import { captureVisitSource, handleWhatsAppClick } from "../lib/attributionClient";
 
 const GA_MEASUREMENT_ID = "G-3H0471HBRN";
 const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
@@ -19,9 +21,22 @@ const CLARITY_PROJECT_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
 export default function MyApp({ Component, pageProps }: AppProps) {
   // GA4 conversion clicks (signup / quote / item request / WhatsApp), site-wide.
   useEffect(() => {
+    document.addEventListener("click", handleWhatsAppClick, true); // adds "Ref: CBC-XXXXX" first
     document.addEventListener("click", trackLinkClick, true);
-    return () => document.removeEventListener("click", trackLinkClick, true);
+    return () => {
+      document.removeEventListener("click", handleWhatsAppClick, true);
+      document.removeEventListener("click", trackLinkClick, true);
+    };
   }, []);
+
+  // Where this visitor came from (utm tags, referring site, landing page) — first-party
+  // cookie read by CBC's own server when they sign up, ask for a quote or pay.
+  const router = useRouter();
+  useEffect(() => {
+    captureVisitSource();
+    router.events.on("routeChangeComplete", captureVisitSource);
+    return () => router.events.off("routeChangeComplete", captureVisitSource);
+  }, [router.events]);
 
   return (
     <>

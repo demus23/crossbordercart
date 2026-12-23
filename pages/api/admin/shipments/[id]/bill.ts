@@ -9,6 +9,8 @@ import { Payment } from "@/lib/models/Payment";
 import { Shipment } from "@/lib/models/Shipment";
 import { stripe, APP_ORIGIN } from "@/lib/stripe";
 import { Activity } from "@/lib/models/Activity";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { UnknownWhatsAppRef, acquisitionForNewInvoice, markWhatsAppRefUsed } from "@/lib/acquisitionStore";
 
 
 type AdminSession = { user?: { id?: string; role?: string; email?: string } } | null;
@@ -80,11 +82,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     currency = "AED",
     description = "Shipment charge",
     collectMode = "link",
+    whatsappRef,
+    acquisitionChannel,
+    acquisitionNote,
   } = (req.body || {}) as {
     amount: number | string;
     currency?: string;
     description?: string;
     collectMode?: "link" | "saved";
+    whatsappRef?: string;
+    acquisitionChannel?: string;
+    acquisitionNote?: string;
   };
 
   const amountMajor = Number(amount);
@@ -126,6 +134,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     if (!userId) return res.status(400).json({ ok: false, error: "Cannot resolve customer user" });
 
+    // Where this customer came from (WhatsApp ref / admin's choice / quote / account).
+    let acquisition = null;
+    try {
+      acquisition = await acquisitionForNewInvoice({ userId, shipmentId: ship._id, whatsappRef, manualChannel: acquisitionChannel, manualNote: acquisitionNote });
+    } catch (e) {
+      if (e instanceof UnknownWhatsAppRef) return res.status(400).json({ ok: false, error: e.message });
+      console.warn("[bill] source lookup failed:", (e as Error)?.message);
+    }
+    const acqMeta = acquisitionStripeMeta(acquisition);
+
     // 3) Create invoice row (pending)
     const invoiceNo = await allocateInvoiceNo(db);
     const amountMinor = Math.round(amountMajor * 100);
@@ -139,8 +157,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       method: { type: "card", label: "Pay link" },
       user: userId,
       shipmentId: ship._id,
+      ...(acquisition ? { metadata: { acquisition } } : {}),
       createdAt: new Date(),
     });
+    if (whatsappRef) await markWhatsAppRefUsed(whatsappRef, "invoice", invoiceNo);
 
     // 4) Stripe Checkout session
     const cs = await stripe.checkout.sessions.create({
@@ -158,8 +178,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ],
       success_url: `${APP_ORIGIN}/pay/return?paid=1&inv=${encodeURIComponent(invoiceNo)}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url:  `${APP_ORIGIN}/pay/return?canceled=1&inv=${encodeURIComponent(invoiceNo)}&session_id={CHECKOUT_SESSION_ID}`,
-      metadata: { invoiceNo, shipmentId: String(ship._id) },
-      payment_intent_data: { metadata: { invoiceNo, shipmentId: String(ship._id) } },
+      metadata: { invoiceNo, shipmentId: String(ship._id), ...acqMeta },
+      payment_intent_data: { metadata: { invoiceNo, shipmentId: String(ship._id), ...acqMeta } },
     });
 
     await Payment.updateOne({ invoiceNo }, { $set: { stripeCheckoutSessionId: cs.id } });

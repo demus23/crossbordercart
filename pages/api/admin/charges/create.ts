@@ -10,6 +10,8 @@ import { Shipment } from "@/lib/models/Shipment";
 import { Activity } from "@/lib/models/Activity";
 import User from "@/lib/models/User";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { UnknownWhatsAppRef, acquisitionForNewInvoice, markWhatsAppRefUsed } from "@/lib/acquisitionStore";
 
 type CounterDoc = {
   _id: string;
@@ -126,6 +128,9 @@ export default async function handler(
       userId,
       shipmentId,
       collectMode = "link",
+      whatsappRef, // optional: "CBC-K7Q3P" from the customer's WhatsApp message
+      acquisitionChannel, // optional: admin's answer to "how did they find us?"
+      acquisitionNote,
     } = req.body || {};
 
     const amountMajor = Number(amount);
@@ -217,6 +222,23 @@ export default async function handler(
       });
     }
 
+    // Where this customer came from — resolved before the invoice number is used, so a
+    // mistyped WhatsApp ref can be fixed without leaving a gap.
+    let acquisition = null;
+    try {
+      acquisition = await acquisitionForNewInvoice({
+        userId: finalUserId,
+        shipmentId: finalShipmentId,
+        whatsappRef,
+        manualChannel: acquisitionChannel,
+        manualNote: acquisitionNote,
+      });
+    } catch (e) {
+      if (e instanceof UnknownWhatsAppRef) return res.status(400).json({ ok: false, error: e.message });
+      console.warn("[charges/create] source lookup failed:", (e as Error)?.message);
+    }
+    const acqMeta = acquisitionStripeMeta(acquisition);
+
     const invoiceNo = await allocateInvoiceNo(db);
 
     const payment = await Payment.create({
@@ -235,6 +257,7 @@ export default async function handler(
         label: collectMode === "saved" ? "Saved card" : "Pay link",
       },
       user: finalUserId,
+      ...(acquisition ? { metadata: { acquisition } } : {}),
 
       // ✅ IMPORTANT: this is what webhook uses to mark shipment paid
       shipmentId: finalShipmentId ? new Types.ObjectId(finalShipmentId) : undefined,
@@ -282,6 +305,7 @@ export default async function handler(
       metadata: {
         invoiceNo,
         shipmentId: finalShipmentId || "",
+        ...acqMeta,
       },
 
       // ✅ IMPORTANT: payment_intent.succeeded can also read shipmentId
@@ -289,6 +313,7 @@ export default async function handler(
         metadata: {
           invoiceNo,
           shipmentId: finalShipmentId || "",
+          ...acqMeta,
         },
       },
     });
@@ -303,6 +328,8 @@ export default async function handler(
         },
       }
     ).exec();
+
+    if (whatsappRef) await markWhatsAppRefUsed(whatsappRef, "invoice", invoiceNo);
 
     if (finalShipmentId) {
       await Shipment.findByIdAndUpdate(finalShipmentId, {
@@ -345,6 +372,8 @@ export default async function handler(
           currency: finalCurrency,
           shipmentId: finalShipmentId || null,
           checkoutSessionId: checkout.id,
+          acquisitionChannel: acquisition?.first?.channel || null,
+          acquisitionVia: acquisition?.via || null,
         },
         createdAt: new Date(),
       });
@@ -359,6 +388,7 @@ export default async function handler(
       checkoutUrl: checkout.url,
       status: "pending",
       shipmentId: finalShipmentId || null,
+      acquisitionChannel: acquisition?.first?.channel || null,
     });
   } catch (err: any) {
     console.error("Create charge error:", err);

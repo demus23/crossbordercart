@@ -15,6 +15,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/router";
 import { toast } from "react-toastify";
+import AcquisitionFields, { acquisitionBody, emptyAcquisitionInput } from "@/components/admin/AcquisitionFields";
 
 // -------------------- Types --------------------
 type CanonicalStatus =
@@ -141,6 +142,7 @@ export default function AdminPackagesPage() {
   const [billing, setBilling] = useState<{ open: boolean; packageId?: string; email?: string }>({ open: false });
   const [billAmount, setBillAmount] = useState<string>("");
   const [billDesc, setBillDesc] = useState<string>("Shipment charge");
+  const [acqInput, setAcqInput] = useState(emptyAcquisitionInput);
   const [billingBusy, setBillingBusy] = useState(false);
 
   // Timeline
@@ -311,6 +313,7 @@ export default function AdminPackagesPage() {
       shipmentId: billing.packageId,
       method: { type: "card" },
       status: "pending",
+      ...acquisitionBody(acqInput),
     }),
       });
 
@@ -893,6 +896,10 @@ export default function AdminPackagesPage() {
                 placeholder="e.g., Shipment charge"
               />
             </Form.Group>
+
+            <div className="mt-3">
+              <AcquisitionFields value={acqInput} onChange={setAcqInput} />
+            </div>
           </Form>
         </Modal.Body>
         <Modal.Footer>

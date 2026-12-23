@@ -38,6 +38,8 @@ export interface IBuyForMeOrder {
   paidAt?: Date | null;
   shippingNote?: string; // e.g. courier + tracking number
   history: { at: Date; status: BfmStatus; by?: string; note?: string }[];
+  /** Where the customer came from (see lib/acquisition.ts). */
+  acquisition?: any;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -75,6 +77,7 @@ const BuyForMeOrderSchema = new Schema<IBuyForMeOrder>(
     stripeSessionId: { type: String, default: null },
     paidAt: { type: Date, default: null },
     shippingNote: { type: String, trim: true },
+    acquisition: { type: Schema.Types.Mixed, default: null },
     history: {
       type: [{ at: { type: Date, default: Date.now }, status: { type: String, enum: BFM_STATUSES }, by: String, note: String }],
       default: [],

@@ -20,6 +20,8 @@ export interface IBusinessEnquiry {
   notes?: string;
   nextActionAt?: Date | null;
   history: { at: Date; status: EnquiryStatus; by?: string; note?: string }[];
+  /** Where the customer came from (see lib/acquisition.ts). */
+  acquisition?: any;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +40,7 @@ const BusinessEnquirySchema = new Schema<IBusinessEnquiry>(
     monthlyValueAED: { type: Number, min: 0, default: null },
     notes: { type: String, trim: true },
     nextActionAt: { type: Date, default: null },
+    acquisition: { type: Schema.Types.Mixed, default: null },
     history: {
       type: [{ at: { type: Date, default: Date.now }, status: { type: String, enum: ENQUIRY_STATUSES }, by: String, note: String }],
       default: [],

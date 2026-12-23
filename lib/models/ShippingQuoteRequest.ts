@@ -74,6 +74,8 @@ export interface IShippingQuoteRequest {
   shipmentId?: Types.ObjectId | null;
 
   history: { at: Date; status: QuoteStatus; by?: string; note?: string }[];
+  /** Where the customer came from (see lib/acquisition.ts). */
+  acquisition?: any;
 
   // Follow-ups on sent quotes (see lib/quoteFollowUps.ts): stage 0-3 = reminders done so far.
   followUpStage?: number;
@@ -144,6 +146,7 @@ const ShippingQuoteRequestSchema = new Schema<IShippingQuoteRequest>(
     paidAt: { type: Date, default: null },
     shipmentId: { type: Schema.Types.ObjectId, ref: "Shipment", default: null },
 
+    acquisition: { type: Schema.Types.Mixed, default: null },
     history: {
       type: [
         {

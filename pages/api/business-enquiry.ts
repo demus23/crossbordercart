@@ -3,6 +3,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { sendEmail } from "@/lib/email/resend";
 import dbConnect from "@/lib/dbConnect";
+import { acquisitionFromRequest } from "@/lib/acquisition";
 import { BusinessEnquiry } from "@/lib/models/BusinessEnquiry";
 import { countries } from "@/utils/countries";
 import {
@@ -70,6 +71,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await dbConnect();
     await BusinessEnquiry.create({
       ...d,
+      acquisition: acquisitionFromRequest(req, "web"),
       phone: d.phone || undefined,
       message: d.message || undefined,
       history: [{ at: new Date(), status: "new", by: d.email }],

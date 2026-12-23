@@ -6,6 +6,8 @@ import dbConnect from "@/lib/dbConnect";
 import mongoose from "mongoose";
 import { stripe, getOrigin } from "@/lib/stripe";
 import { Payment } from "@/lib/models/Payment";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { acquisitionForUser } from "@/lib/acquisitionStore";
 
 type UserDoc = {
   _id: mongoose.Types.ObjectId;
@@ -69,6 +71,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const amountMinor = Math.round(amt * 100);
   const curr = String(currency).toUpperCase();
 
+  const acquisition = await acquisitionForUser(user._id);
+  const acqMeta = acquisitionStripeMeta(acquisition);
+
   const payDoc = await Payment.create({
     invoiceNo,
     amount: amountMinor,
@@ -78,6 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     method: { type: "card", label: "Saved card" },
     user: user._id,
     email: user.email,
+    ...(acquisition ? { metadata: { acquisition } } : {}),
     billingAddress: {
       // keep required fields aligned with your schema
       fullName: user.name || user.email,
@@ -100,7 +106,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       off_session: true,
       automatic_payment_methods: { enabled: true },
       description,
-      metadata: { invoiceNo, paymentId: String(payDoc._id) },
+      metadata: { ...acqMeta, invoiceNo, paymentId: String(payDoc._id) },
     });
 
     // Pull latest charge to capture brand/last4/receipt
@@ -165,7 +171,7 @@ last4 = (ch.payment_method_details?.card?.last4 ?? undefined) as string | undefi
       // Save card so off-session works next time
       payment_intent_data: {
         setup_future_usage: "off_session",
-        metadata: { invoiceNo, paymentId: String(payDoc._id) },
+        metadata: { ...acqMeta, invoiceNo, paymentId: String(payDoc._id) },
       },
       customer: user.stripeCustomerId,
       success_url: `${ORIGIN}/admin/charges?paid=1&inv=${encodeURIComponent(
@@ -184,7 +190,7 @@ last4 = (ch.payment_method_details?.card?.last4 ?? undefined) as string | undefi
           },
         },
       ],
-      metadata: { invoiceNo, paymentId: String(payDoc._id) },
+      metadata: { ...acqMeta, invoiceNo, paymentId: String(payDoc._id) },
     });
 
     await Payment.updateOne(

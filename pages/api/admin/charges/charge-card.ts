@@ -5,6 +5,8 @@ import { stripe } from "@/lib/stripe";
 import dbConnect from "@/lib/dbConnect";
 import mongoose, { Types } from "mongoose";
 import { Payment } from "@/lib/models/Payment";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { acquisitionForInvoice } from "@/lib/acquisitionStore";
 import { getErrorInfo } from "@/lib/errors";
 
 
@@ -54,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       off_session: true,
       confirm: true,
       description,
-      metadata: { invoiceNo, userId: String(userId) },
+      metadata: { ...acquisitionStripeMeta(await acquisitionForInvoice(String(invoiceNo))), invoiceNo, userId: String(userId) },
     });
 
     await Payment.updateOne(

@@ -5,6 +5,8 @@ import { stripe, APP_ORIGIN } from "@/lib/stripe";
 import dbConnect from "@/lib/dbConnect";
 import mongoose from "mongoose";
 import { Payment } from "@/lib/models/Payment";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { acquisitionForInvoice } from "@/lib/acquisitionStore";
 
 type AdminSession = { user?: { id?: string; role?: string } } | null;
 
@@ -33,7 +35,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!p) return res.status(404).json({ ok: false, error: "Payment not found" });
 
   const shipmentId = (p as any).shipmentId ? String((p as any).shipmentId) : "";
-  const refMeta: Record<string, string> = shipmentId ? { invoiceNo, shipmentId } : { invoiceNo };
+  const refMeta: Record<string, string> = {
+    ...acquisitionStripeMeta(await acquisitionForInvoice(invoiceNo)), // customer's stored source, never the admin's
+    ...(shipmentId ? { invoiceNo, shipmentId } : { invoiceNo }),
+  };
 
   const sessionObj = await stripe.checkout.sessions.create({
     mode: "payment",

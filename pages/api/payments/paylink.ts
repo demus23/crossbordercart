@@ -5,7 +5,8 @@ import { authOptions } from "../auth/[...nextauth]";
 import { dbConnect } from "@/lib/mongoose"; // keep your original util
 import Transaction from "@/lib/models/Transaction";
 import { Payment } from "@/lib/models/Payment";
-import { gaIdsFromRequest } from "@/lib/gaCookies";
+import { acquisitionStripeMeta, customerCheckoutMeta } from "@/lib/acquisition";
+import { acquisitionForInvoice } from "@/lib/acquisitionStore";
 import User from "@/lib/models/User";
 import Stripe from "stripe";
 import mongoose from "mongoose";
@@ -104,7 +105,11 @@ export default async function handler(
       invoiceNo: invNo,
       source: "paylink",
       ...(invoice.shipmentId ? { shipmentId: String(invoice.shipmentId) } : {}),
-      ...gaIdsFromRequest(req),
+      // Customer paying their own invoice: this visit's source + GA ids. Admin making a link
+      // for someone else: the customer's stored source only (never the admin's own cookies).
+      ...(isAdmin && (forUserId || forEmail)
+        ? acquisitionStripeMeta(await acquisitionForInvoice(invNo))
+        : customerCheckoutMeta(req, await acquisitionForInvoice(invNo))),
     };
 
     // Reuse provided txId or create a new one

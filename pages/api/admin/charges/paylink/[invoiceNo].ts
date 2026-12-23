@@ -5,6 +5,8 @@ import { authOptions } from "../../../auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
 import mongoose from "mongoose";
 import { Payment } from "@/lib/models/Payment";
+import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { acquisitionForInvoice } from "@/lib/acquisitionStore";
 import { stripe } from "@/lib/stripe";
 import { sendMail } from "@/lib/email/nodemailer";
 import { logActivity } from "@/lib/activity";
@@ -101,11 +103,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // Create a new Checkout Session
+  // Customer's stored source (never the admin's own browser).
+  const acqMeta = acquisitionStripeMeta(await acquisitionForInvoice(invoiceNo));
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     customer_email: toEmail,
-    metadata: { invoiceNo },
-    payment_intent_data: { metadata: { invoiceNo } },
+    metadata: { ...acqMeta, invoiceNo },
+    payment_intent_data: { metadata: { ...acqMeta, invoiceNo } },
     line_items: [
       {
         quantity: 1,

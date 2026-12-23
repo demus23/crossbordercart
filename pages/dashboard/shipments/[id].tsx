@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { COURIERS, courierSlug } from "@/lib/couriers";
+import AcquisitionFields, { acquisitionBody, emptyAcquisitionInput } from "@/components/admin/AcquisitionFields";
 
 const PAY_LABEL: Record<string, string> = {
   online: "Awaiting online payment",
@@ -420,6 +421,7 @@ const timeline = [
 
   // ── Manual payment recording ──
   const [payMethod, setPayMethod] = useState("bank_transfer");
+  const [acqInput, setAcqInput] = useState(emptyAcquisitionInput);
   const [payRef, setPayRef] = useState("");
 
   useEffect(() => {
@@ -565,6 +567,12 @@ const timeline = [
             </p>
 
             {!isPaid && (
+              <div className="mb-2">
+                <AcquisitionFields value={acqInput} onChange={setAcqInput} />
+              </div>
+            )}
+
+            {!isPaid && (
               <button
   type="button"
   className="btn btn-sm btn-outline-primary"
@@ -580,6 +588,7 @@ const timeline = [
         currency: shipment.currency || "AED",
         description: "Shipment charge",
         shipmentId: shipment._id,
+        ...acquisitionBody(acqInput),
       }),
     });
 

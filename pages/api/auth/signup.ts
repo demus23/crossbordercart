@@ -6,6 +6,7 @@ import type {
 } from "next";
 
 import dbConnect from "@/lib/dbConnect";
+import { acquisitionFromRequest } from "@/lib/acquisition";
 
 import UserModel from "@/lib/models/User";
 
@@ -436,6 +437,9 @@ export default async function handler(
             hashed,
 
           suiteId,
+
+          // Where they came from (utm / referring site / landing page / GA id), from their own cookies.
+          acquisition: acquisitionFromRequest(req, "web"),
 
           country:
             cleanCountry,

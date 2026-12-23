@@ -32,6 +32,7 @@ type Data = {
     businessEnquiries: number; wonB2BMonthlyAED: number;
   };
   topDestinations: { country: string; revenueAED: number; profitAED: number; count: number }[];
+  byChannel?: { channel: string; revenueAED: number; orders: number; customers: number }[];
   shipments: Row[];
 };
 
@@ -237,6 +238,26 @@ export default function AdminInsights() {
               </Card>
             </Col>
           </Row>
+
+          <Card className="shadow-sm mb-4">
+            <Card.Body>
+              <h3 className="h6 mb-1">Where paying customers came from</h3>
+              <div className="small text-muted mb-2">
+                Shipment revenue plus Buy For Me service fees, by how the customer first found CBC: their first website visit, the WhatsApp ref on their invoice, or the source you picked when creating the link.
+                &quot;Not recorded&quot; = customers from before tracking started, or links made without a ref or source.
+              </div>
+              {data.byChannel?.length ? (
+                data.byChannel.map((c) => (
+                  <div key={c.channel} className="d-flex justify-content-between small py-1 border-bottom">
+                    <span>{c.channel} <span className="text-muted">({c.customers} customer{c.customers === 1 ? "" : "s"}, {c.orders} order{c.orders === 1 ? "" : "s"})</span></span>
+                    <span>{aed(c.revenueAED)}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="small text-muted">No paid orders this month yet.</div>
+              )}
+            </Card.Body>
+          </Card>
 
           <Card className="shadow-sm">
             <Card.Body>

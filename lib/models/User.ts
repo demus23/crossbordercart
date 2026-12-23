@@ -77,6 +77,9 @@ export interface IUser extends Document {
 
   pushTokens?: IPushToken[];
 
+  /** Where the customer first came from (see lib/acquisition.ts). Set once, at signup. */
+  acquisition?: any;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -298,6 +301,12 @@ const UserSchema =
       trackingEmails: {
         type: Boolean,
         default: true,
+      },
+
+      acquisition: {
+        type: Schema.Types.Mixed,
+        default: null,
+        select: false, // only loaded where needed (dashboards, invoices)
       },
     },
     {

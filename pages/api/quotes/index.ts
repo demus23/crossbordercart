@@ -3,6 +3,7 @@
 //        account when logged in, or later when they log in with the same email)
 // GET  — logged-in customer's quote requests
 import type { NextApiRequest, NextApiResponse } from "next";
+import { acquisitionFromRequest } from "@/lib/acquisition";
 import { getServerSession } from "next-auth/next";
 import mongoose from "mongoose";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
@@ -163,6 +164,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       customerNote: str(b.customerNote, 1000) || undefined,
       status: "pending",
       history: [{ at: new Date(), status: "pending", by: email }],
+      acquisition: acquisitionFromRequest(req, "web"),
     });
 
     await Promise.all([emailAdminNewRequest(quote), emailCustomerReceived(quote)]);

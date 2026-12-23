@@ -13,6 +13,8 @@ import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 import { BuyForMeOrder } from "@/lib/models/BuyForMeOrder";
 import { BusinessEnquiry } from "@/lib/models/BusinessEnquiry";
 import { UnmatchedPayment } from "@/lib/models/UnmatchedPayment";
+import { Payment } from "@/lib/models/Payment";
+import { channelLabel } from "@/lib/acquisition";
 
 const DUBAI_OFFSET_MS = 4 * 3600 * 1000;
 
@@ -44,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     isPaid: true,
     $or: [{ paidAt: inRange }, { paidAt: { $in: [null, undefined] }, createdAt: inRange }],
   })
-    .select("+courierCostAED +courierAdjustmentAED +packagingCostAED +costNote trackingNumber priceAED userId customerEmail to.country to.city carrier paidAt createdAt pricingMode")
+    .select("+courierCostAED +courierAdjustmentAED +packagingCostAED +costNote trackingNumber invoiceNo priceAED userId customerEmail to.country to.city carrier paidAt createdAt pricingMode")
     .sort({ paidAt: -1, createdAt: -1 })
     .limit(1000)
     .lean();
@@ -81,6 +83,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   });
   const profit = costedRevenue - cost;
 
+  // ── Where paying customers came from: the invoice's own source (WhatsApp ref / admin's
+  // choice), else the quote the shipment came from, else the customer's signup source.
+  const invoiceNos = shipments.map((s) => s.invoiceNo).filter(Boolean);
+  const shipIds = shipments.map((s) => s._id);
+  const userIds = Array.from(new Set(shipments.map((s) => s.userId && String(s.userId)).filter(Boolean))) as string[];
+  const [srcPays, srcQuotes, srcUsers]: any[][] = await Promise.all([
+    invoiceNos.length ? Payment.find({ invoiceNo: { $in: invoiceNos } }).select("invoiceNo metadata.acquisition").lean() : [],
+    shipIds.length ? ShippingQuoteRequest.find({ shipmentId: { $in: shipIds } }).select("shipmentId acquisition").lean() : [],
+    userIds.length ? UserModel.find({ _id: { $in: userIds } }).select("+acquisition").lean() : [],
+  ]);
+  const acqByInvoice = new Map(srcPays.map((p) => [p.invoiceNo, p.metadata?.acquisition]));
+  const acqByShipment = new Map(srcQuotes.map((q) => [String(q.shipmentId), q.acquisition]));
+  const acqByUser = new Map(srcUsers.map((u) => [String(u._id), u.acquisition]));
+  const byChannel: Record<string, { revenue: number; count: number; customers: Set<string> }> = {};
+  const addChannel = (ch: string, amount: number, who?: string) => {
+    byChannel[ch] = byChannel[ch] || { revenue: 0, count: 0, customers: new Set() };
+    byChannel[ch].revenue += amount;
+    byChannel[ch].count++;
+    if (who) byChannel[ch].customers.add(who);
+  };
+  for (const s of shipments) {
+    const a = acqByInvoice.get(s.invoiceNo) || acqByShipment.get(String(s._id)) || acqByUser.get(String(s.userId));
+    addChannel(channelLabel(a), Number(s.priceAED || 0), s.userId ? String(s.userId) : s.customerEmail);
+  }
+
   // ── Repeat customers: of this month's paying customers, how many have paid for 2+ shipments ever
   const payerIds = Array.from(new Set(shipments.map((s) => s.userId && String(s.userId)).filter(Boolean)));
   let repeatCustomers = 0;
@@ -108,8 +135,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const quoteRequests = await ShippingQuoteRequest.countDocuments({ createdAt: inRange });
 
   // ── Buy For Me
-  const bfm: any[] = await BuyForMeOrder.find({ paidAt: inRange, status: { $ne: "cancelled" } }).select("offer totalAED").lean();
+  const bfm: any[] = await BuyForMeOrder.find({ paidAt: inRange, status: { $ne: "cancelled" } }).select("offer totalAED acquisition email").lean();
   const bfmFees = bfm.reduce((t, o) => t + Number(o.offer?.serviceFeeAED || 0), 0);
+  for (const o of bfm) addChannel(channelLabel(o.acquisition), Number(o.offer?.serviceFeeAED || 0), o.email); // only CBC's fee is revenue
   const bfmRequests = await BuyForMeOrder.countDocuments({ createdAt: inRange });
 
   // ── Signups and B2B
@@ -153,6 +181,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       businessEnquiries: enquiries,
       wonB2BMonthlyAED: r2(wonEnquiries.reduce((t: number, e: any) => t + Number(e.monthlyValueAED || 0), 0)),
     },
+    byChannel: Object.entries(byChannel)
+      .map(([channel, v]) => ({ channel, revenueAED: r2(v.revenue), orders: v.count, customers: v.customers.size }))
+      .sort((a, b) => b.revenueAED - a.revenueAED),
     topDestinations: Object.entries(byCountry)
       .map(([country, v]) => ({ country, revenueAED: r2(v.revenue), profitAED: r2(v.profit), count: v.count }))
       .sort((a, b) => b.revenueAED - a.revenueAED)

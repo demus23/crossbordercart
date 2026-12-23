@@ -3,7 +3,8 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "../../auth/[...nextauth]";
 import dbConnect from "@/lib/dbConnect";
-import { gaIdsFromRequest } from "@/lib/gaCookies";
+import { customerCheckoutMeta } from "@/lib/acquisition";
+import { acquisitionForInvoice } from "@/lib/acquisitionStore";
 import mongoose from "mongoose";
 import { Payment } from "@/lib/models/Payment";
 import { stripe } from "@/lib/stripe";
@@ -62,13 +63,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
+  // Visit source (non-personal labels) + GA ids, so the purchase is credited to how they found CBC.
+  const acqMeta = customerCheckoutMeta(req, await acquisitionForInvoice(invoiceNo));
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     success_url: `${appBase}/account/invoices?paid=${encodeURIComponent(inv.invoiceNo)}`,
     cancel_url: `${appBase}/account/invoices?cancel=${encodeURIComponent(inv.invoiceNo)}`,
     // GA ids let the webhook credit this sale to the customer's traffic source.
-    metadata: { invoiceNo, ...gaIdsFromRequest(req) },
-    payment_intent_data: { metadata: { invoiceNo, ...gaIdsFromRequest(req) } },
+    metadata: { invoiceNo, ...acqMeta },
+    payment_intent_data: { metadata: { invoiceNo, ...acqMeta } },
     line_items: [
       {
         quantity: 1,
