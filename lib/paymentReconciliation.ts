@@ -14,6 +14,7 @@ import { Shipment } from "@/lib/models/Shipment";
 import { Activity } from "@/lib/models/Activity";
 import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 import { BuyForMeOrder } from "@/lib/models/BuyForMeOrder";
+import UserModel from "@/lib/models/User";
 import {
   UnmatchedPayment,
   IgnoreReason,
@@ -254,7 +255,15 @@ async function claim(id: string) {
 }
 const release = (id: string) => UnmatchedPayment.updateOne({ _id: id, status: "matching" }, { $set: { status: "open", lockedAt: null } });
 
-async function markInvoicePaidFromStripe(invoiceNo: string, u: any) {
+/**
+ * Mark a CBC invoice (and its shipment) paid from a confirmed Stripe payment. Only moves an
+ * unpaid invoice to paid — never touches one already paid/refunded, so it can't double-count.
+ */
+export async function markInvoicePaidFromStripe(
+  invoiceNo: string,
+  u: { paidAt?: Date; stripePaymentIntentId?: string | null; stripeCheckoutSessionId?: string | null; _id?: unknown },
+  opts: { notify?: boolean; tag?: string } = {}
+) {
   const now = new Date();
   const r: any = await Payment.updateOne(
     { invoiceNo, status: { $nin: ["succeeded", "refunded"] } },
@@ -264,7 +273,7 @@ async function markInvoicePaidFromStripe(invoiceNo: string, u: any) {
         paidAt: u.paidAt || now,
         stripePaymentIntentId: u.stripePaymentIntentId || undefined,
         stripeCheckoutSessionId: u.stripeCheckoutSessionId || undefined,
-        "metadata.reconciledFromUnmatched": String(u._id),
+        [`metadata.${opts.tag || "reconciledFromUnmatched"}`]: String(u._id ?? true),
       },
     }
   );
@@ -276,10 +285,10 @@ async function markInvoicePaidFromStripe(invoiceNo: string, u: any) {
       { _id: pay.shipmentId },
       {
         $set: { paymentStatus: "paid", isPaid: true, paidAt: u.paidAt || now, invoiceNo, stripePaymentIntentId: u.stripePaymentIntentId || undefined },
-        $push: { activity: { at: now, type: "payment_received", payload: { invoiceNo, reconciled: true, stripePaymentIntentId: u.stripePaymentIntentId } } },
+        $push: { activity: { at: now, type: "payment_received", payload: { invoiceNo, reconciled: opts.tag || true, stripePaymentIntentId: u.stripePaymentIntentId } } },
       }
     );
-    if (before && !before.isPaid) {
+    if (before && !before.isPaid && opts.notify !== false) {
       try {
         await sendShipmentNotification("payment_confirmed", { userId: before.userId, context: { trackingNumber: before.trackingNumber } });
       } catch (e) {
@@ -400,4 +409,63 @@ export async function reopenUnmatchedPayment(opts: { id: string; admin: Admin })
     createdAt: new Date(),
   });
   return { ok: true as const };
+}
+
+// ---------------------------------------------------------------- automatic matching
+
+/**
+ * Link an unmatched Stripe payment automatically ONLY when there is no doubt:
+ *   • Stripe has the payer's email, and
+ *   • that customer has exactly ONE unpaid CBC invoice / quote / Buy For Me order
+ *     with exactly the same amount and currency.
+ * Anything else (no email, no match, two possible matches, refunds) stays in
+ * Unmatched Payments for an admin. Uses the same checks as a manual link (never
+ * double-counts). Never throws.
+ */
+export async function autoMatchUnmatchedPayment(key: string): Promise<{ matched: boolean; reason: string; reference?: string }> {
+  try {
+    const u: any = await UnmatchedPayment.findOne({ key }).lean();
+    if (!u || u.status !== "open") return { matched: false, reason: "not open" };
+    if (u.refundedMinor) return { matched: false, reason: "refunded" };
+    const email = String(u.customerEmail || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { matched: false, reason: "no payer email" };
+
+    const user: any = await UserModel.findOne({ email }).select("_id").lean();
+    const cands: { kind: MatchKind; reference: string }[] = [];
+
+    const pays: any[] = await Payment.find({
+      status: { $in: ["pending", "failed"] },
+      currency: u.currency,
+      amount: u.amountMinor,
+      $or: user ? [{ email }, { user: user._id }] : [{ email }],
+    }).select("invoiceNo").limit(3).lean();
+    for (const p of pays) cands.push({ kind: "invoice", reference: p.invoiceNo });
+
+    if (u.currency === "AED") {
+      const quotes: any[] = await ShippingQuoteRequest.find({
+        status: { $in: ["quoted", "accepted"] },
+        totalAED: u.amountMinor / 100,
+        $or: user ? [{ email }, { userId: user._id }] : [{ email }],
+      }).select("quoteNo").limit(3).lean();
+      for (const q of quotes) cands.push({ kind: "quote", reference: q.quoteNo });
+      const orders: any[] = await BuyForMeOrder.find({ status: "quoted", email }).select("orderNo totalAED offer").limit(20).lean();
+      for (const o of orders) if (bfmTotalMinor(o) === u.amountMinor) cands.push({ kind: "bfm", reference: o.orderNo });
+    }
+
+    if (cands.length !== 1) return { matched: false, reason: cands.length ? `${cands.length} possible matches — needs a person` : "no unpaid record with this email and amount" };
+    const c = cands[0];
+    await matchUnmatchedPayment({
+      id: String(u._id),
+      kind: c.kind,
+      reference: c.reference,
+      note: `Auto-matched: payer email ${email} and exact amount; it was this customer's only unpaid record with that amount.`,
+      admin: { email: "auto-match" },
+    });
+    console.log("[reconciliation] auto-matched", key, "→", c.kind, c.reference);
+    return { matched: true, reason: "auto-matched", reference: c.reference };
+  } catch (e) {
+    const msg = e instanceof ReconcileError ? e.message : (e as Error)?.message;
+    console.warn("[reconciliation] auto-match skipped", key, msg);
+    return { matched: false, reason: msg || "error" };
+  }
 }

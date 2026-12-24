@@ -155,16 +155,16 @@ export async function emailShipped(o: any) {
 }
 
 /** Mark paid exactly once (webhook). Returns the order if this call changed it. */
-export async function markBuyForMePaid(orderId: string, stripeSessionId: string, amountAED?: number) {
+export async function markBuyForMePaid(orderId: string, stripeSessionId: string, amountAED?: number, opts: { notify?: boolean; by?: string } = {}) {
   const updated: any = await BuyForMeOrder.findOneAndUpdate(
     // "expired" too: they may have opened checkout just before the quote ran out.
     { _id: orderId, status: { $in: ["quoted", "expired"] } },
     {
       $set: { status: "paid", paidAt: new Date(), stripeSessionId, ...(amountAED ? { totalAED: amountAED } : {}) },
-      $push: { history: { at: new Date(), status: "paid", by: "stripe" } },
+      $push: { history: { at: new Date(), status: "paid", by: opts.by || "stripe" } },
     },
     { new: true }
   ).lean();
-  if (updated) await emailPaid(updated);
+  if (updated && opts.notify !== false) await emailPaid(updated);
   return updated;
 }

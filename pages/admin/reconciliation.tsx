@@ -133,7 +133,7 @@ export default function AdminReconciliation() {
       <Alert variant="warning" className="small">
         <strong>Always create payment links in CBC Admin</strong> (Charges, a shipment&apos;s Bill button, a quote, or a Buy For Me order), not in the Stripe dashboard.
         CBC links carry the invoice reference, so the shipment is marked paid automatically and the revenue shows in the Business Dashboard.
-        Payments below didn&apos;t have one, so nothing has been assigned — you decide.
+        Stripe-dashboard payments are marked paid automatically only when certain (the payer&apos;s email belongs to a customer with exactly one unpaid invoice of that exact amount). The ones below weren&apos;t certain — you decide.
       </Alert>
 
       {flash && <Alert variant="success" className="small" dismissible onClose={() => setFlash(null)}>{flash}</Alert>}
@@ -170,7 +170,7 @@ export default function AdminReconciliation() {
                 <td className="small">
                   {i.status === "matched" && i.matchedTo && <Badge bg="success">{KIND_LABEL[i.matchedTo.kind]} {i.matchedTo.reference}</Badge>}
                   {i.status === "ignored" && <Badge bg="secondary">{REASONS.find((r) => r[0] === i.ignoreReason)?.[1].split(" (")[0] || i.ignoreReason}</Badge>}
-                  {i.resolvedBy && <div className="text-muted">{i.resolvedBy}, {when(i.resolvedAt)}</div>}
+                  {i.resolvedBy && <div className="text-muted">{i.resolvedBy === "auto-match" ? "automatically" : i.resolvedBy}, {when(i.resolvedAt)}</div>}
                 </td>
                 <td className="text-end"><Button size="sm" variant={i.status === "open" ? "primary" : "outline-secondary"} onClick={() => open(i)}>{i.status === "open" ? "Review" : "View"}</Button></td>
               </tr>

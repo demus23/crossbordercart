@@ -4,7 +4,7 @@ import { ShippingQuoteRequest } from "@/lib/models/ShippingQuoteRequest";
 import { Shipment } from "@/lib/models/Shipment";
 import { emailQuotePaid } from "@/lib/quotes";
 
-export async function markQuotePaid(quoteId: string, stripeSessionId?: string) {
+export async function markQuotePaid(quoteId: string, stripeSessionId?: string, opts: { notify?: boolean; by?: string } = {}) {
   const updated: any = await ShippingQuoteRequest.findOneAndUpdate(
     { _id: quoteId, status: { $ne: "paid" } },
     {
@@ -13,7 +13,7 @@ export async function markQuotePaid(quoteId: string, stripeSessionId?: string) {
         paidAt: new Date(),
         ...(stripeSessionId ? { stripeSessionId } : {}),
       },
-      $push: { history: { at: new Date(), status: "paid", by: "stripe" } },
+      $push: { history: { at: new Date(), status: "paid", by: opts.by || "stripe" } },
     },
     { new: true }
   ).lean();
@@ -35,6 +35,6 @@ export async function markQuotePaid(quoteId: string, stripeSessionId?: string) {
     }
   }
 
-  await emailQuotePaid(updated);
+  if (opts.notify !== false) await emailQuotePaid(updated);
   return updated;
 }

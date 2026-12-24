@@ -300,28 +300,27 @@ export default function AdminPackagesPage() {
 
     setBillingBusy(true);
     try {
-      const res = await fetch("/api/admin/charges/create", {
+      if (!billing.packageId) return toast.error("Missing package.");
+      // Package charges go to the package billing route (the shipment route needs a shipment id).
+      const res = await fetch(`/api/admin/packages/${encodeURIComponent(billing.packageId)}/bill`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-        userEmail: email,
-        amount: amt,
-        currency: "AED",
-        description: billDesc
-    ? `${billDesc}${billing.packageId ? ` (Package ${billing.packageId})` : ""}`
-    : `Charge${billing.packageId ? ` (Package ${billing.packageId})` : ""}`,
-      shipmentId: billing.packageId,
-      method: { type: "card" },
-      status: "pending",
-      ...acquisitionBody(acqInput),
-    }),
+          email,
+          amount: amt,
+          currency: "AED",
+          description: billDesc
+            ? `${billDesc} (Package ${billing.packageId})`
+            : `Charge (Package ${billing.packageId})`,
+          ...acquisitionBody(acqInput),
+        }),
       });
 
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        data?: { invoiceNo?: string; payUrl?: string };
+      const raw = (await res.json()) as {
+        ok?: boolean; error?: string; invoiceNo?: string; checkoutUrl?: string;
+        emailSent?: boolean; emailTo?: string | null; whatsappUrl?: string | null; whatsappAutoSent?: boolean;
       };
+      const data = { ...raw, data: { invoiceNo: raw.invoiceNo, payUrl: raw.checkoutUrl } };
       setBillingBusy(false);
       if (!res.ok || !data?.ok) {
         toast.error(data?.error || "Failed to create charge");
@@ -330,11 +329,17 @@ export default function AdminPackagesPage() {
 
       setBilling({ open: false });
       setBillAmount("");
-      toast.success(`Invoice ${data.data?.invoiceNo ?? ""} created.`);
+      setAcqInput(emptyAcquisitionInput);
+      toast.success(
+        `Invoice ${data.data?.invoiceNo ?? ""} created.` +
+          (raw.emailSent ? ` Emailed to ${raw.emailTo}.` : " Not emailed.") +
+          (raw.whatsappAutoSent ? " WhatsApp sent." : "")
+      );
 
-      if (data?.data?.payUrl) {
-        const openNow = confirm("Open pay link now?");
-        if (openNow) window.open(data.data.payUrl, "_blank", "noopener,noreferrer");
+      if (raw.whatsappUrl && !raw.whatsappAutoSent) {
+        if (confirm("Send the payment link on WhatsApp now?")) window.open(raw.whatsappUrl, "_blank", "noopener,noreferrer");
+      } else if (data?.data?.payUrl) {
+        if (confirm("Open pay link now?")) window.open(data.data.payUrl, "_blank", "noopener,noreferrer");
       }
     } catch (e) {
       setBillingBusy(false);

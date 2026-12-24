@@ -11,6 +11,7 @@ import { Activity } from "@/lib/models/Activity";
 import User from "@/lib/models/User";
 import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotification";
 import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { notifyPaymentLink } from "@/lib/paymentLinkNotify";
 import { UnknownWhatsAppRef, acquisitionForNewInvoice, markWhatsAppRefUsed } from "@/lib/acquisitionStore";
 
 type CounterDoc = {
@@ -131,6 +132,7 @@ export default async function handler(
       whatsappRef, // optional: "CBC-K7Q3P" from the customer's WhatsApp message
       acquisitionChannel, // optional: admin's answer to "how did they find us?"
       acquisitionNote,
+      notifyCustomer = true, // email the link (+ WhatsApp if the API is set up)
     } = req.body || {};
 
     const amountMajor = Number(amount);
@@ -381,11 +383,51 @@ export default async function handler(
       console.warn("[activity] charge.created failed:", activityErr);
     }
 
+    // Tell the customer: email now; WhatsApp automatically if configured, otherwise the admin
+    // gets a ready-to-send WhatsApp link. Never blocks the response on failure.
+    let notified = null;
+    if (checkout.url) {
+      const cust: any = await User.findById(finalUserId).select("name phone country").lean().catch(() => null);
+      notified = await notifyPaymentLink(
+        {
+          url: checkout.url,
+          amount: amountMajor,
+          currency: finalCurrency,
+          invoiceNo,
+          customerName: cust?.name || finalShipment?.to?.name || null,
+          customerEmail: finalEmail,
+          customerPhone: cust?.phone || finalShipment?.to?.phone || null,
+          phoneCountry: cust?.phone ? cust?.country : finalShipment?.to?.country,
+          trackingNumber: finalShipment?.trackingNumber || null,
+          description,
+        },
+        { email: notifyCustomer !== false, whatsapp: notifyCustomer !== false }
+      );
+      try {
+        await Activity.create({
+          action: "charge.link_sent",
+          entity: "payment",
+          entityId: invoiceNo,
+          performedByEmail: session?.user?.email,
+          details: { email: notified.email.sent, whatsappAuto: notified.whatsapp.autoSent, emailError: notified.email.error || null },
+          createdAt: new Date(),
+        });
+      } catch {}
+    }
+
     return res.status(201).json({
       ok: true,
       invoiceNo,
       paymentId: String(payment._id),
       checkoutUrl: checkout.url,
+      notified: notified && {
+        emailSent: notified.email.sent,
+        emailTo: notified.email.to || null,
+        emailError: notified.email.sent ? null : notified.email.error || null,
+        whatsappAutoSent: notified.whatsapp.autoSent,
+        whatsappPhone: notified.whatsapp.phone,
+      },
+      whatsappUrl: notified?.whatsapp.link || null,
       status: "pending",
       shipmentId: finalShipmentId || null,
       acquisitionChannel: acquisition?.first?.channel || null,

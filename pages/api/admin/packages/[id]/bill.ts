@@ -8,6 +8,7 @@ import { Payment } from "@/lib/models/Payment";
 import { stripe } from "@/lib/stripe";
 import { Activity } from "@/lib/models/Activity";
 import { acquisitionStripeMeta } from "@/lib/acquisition";
+import { notifyPaymentLink } from "@/lib/paymentLinkNotify";
 import { UnknownWhatsAppRef, acquisitionForNewInvoice, markWhatsAppRefUsed } from "@/lib/acquisitionStore";
 
 type AdminSession = { user?: { id?: string; role?: string; email?: string } } | null;
@@ -57,7 +58,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const id = String(req.query.id || "");
   if (!isObjectId(id)) return res.status(400).json({ ok: false, error: "Invalid id" });
 
-  const { amount, currency = "AED", description = "Shipment charge", whatsappRef, acquisitionChannel, acquisitionNote } = (req.body as any) || {};
+  const { amount, currency = "AED", description = "Shipment charge", whatsappRef, acquisitionChannel, acquisitionNote, email: bodyEmail } = (req.body as any) || {};
   const amt = Number(amount);
   if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ ok: false, error: "Amount must be > 0" });
 
@@ -83,6 +84,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       email = u?.email || pkg.userEmail;
     } else if (pkg.userEmail) {
       email = String(pkg.userEmail);
+      const u = await db.collection("users").findOne<{ _id: Types.ObjectId }>({ email });
+      if (u?._id) userId = u._id;
+    }
+
+    // Package without a linked customer: use the email the admin entered.
+    if (!userId && !email && typeof bodyEmail === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(bodyEmail.trim())) {
+      email = bodyEmail.trim().toLowerCase();
       const u = await db.collection("users").findOne<{ _id: Types.ObjectId }>({ email });
       if (u?._id) userId = u._id;
     }
@@ -168,7 +176,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
     } catch {}
 
-    return res.status(200).json({ ok: true, invoiceNo, checkoutUrl: cs.url });
+    // Email the customer (+ WhatsApp automatically if configured); admin gets a WhatsApp link.
+    let notified = null;
+    if (cs.url && (req.body as any)?.notifyCustomer !== false) {
+      const cust: any = userId
+        ? await db.collection("users").findOne({ _id: userId }, { projection: { name: 1, phone: 1, country: 1 } })
+        : null;
+      notified = await notifyPaymentLink({
+        url: cs.url,
+        amount: amt,
+        currency,
+        invoiceNo,
+        customerName: cust?.name || null,
+        customerEmail: email || null,
+        customerPhone: cust?.phone || null,
+        phoneCountry: cust?.country || null,
+        description,
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      invoiceNo,
+      checkoutUrl: cs.url,
+      emailSent: !!notified?.email.sent,
+      emailTo: notified?.email.to || null,
+      whatsappUrl: notified?.whatsapp.link || null,
+      whatsappAutoSent: !!notified?.whatsapp.autoSent,
+    });
   } catch (err: any) {
     console.error("[packages/bill] error:", err);
     return res.status(500).json({ ok: false, error: err?.message || "Server error" });

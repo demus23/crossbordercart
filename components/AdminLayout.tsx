@@ -49,6 +49,7 @@ const SIDEBAR_GROUPS = [
     items: [
       { label: "Charges", icon: "bi-receipt", href: "/admin/charges" },
       { label: "Unmatched Payments", icon: "bi-question-circle", href: "/admin/reconciliation" },
+      { label: "Payment Audit", icon: "bi-clipboard-check", href: "/admin/payment-audit" },
       { label: "Transactions", icon: "bi-credit-card", href: "/admin/transactions" },
     ],
   },

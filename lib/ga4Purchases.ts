@@ -104,22 +104,25 @@ export const mongoGa4Store: Ga4Store = {
 
 export type RecordOutcome = Ga4SendResult["status"] | "already-handled" | "error";
 
+function buildRow(input: Ga4PurchaseInput): LedgerRow & { source: string; paidAt?: Date | null } {
+  return {
+    transactionId: String(input.transactionId || "").slice(0, 100),
+    status: "pending",
+    value: Math.round(Number(input.amountMinor || 0)) / 100,
+    currency: String(input.currency || "aed").toUpperCase(),
+    itemName: input.itemName,
+    gaClientId: isGaClientId(input.gaClientId) ? String(input.gaClientId) : null,
+    gaSessionId: isGaSessionId(input.gaSessionId) ? String(input.gaSessionId) : null,
+    fallbackClientId: hashedClientId(String(input.clientKey || input.transactionId || "unknown")),
+    source: input.source || "webhook",
+    paidAt: input.paidAt || null,
+  };
+}
+
 /** Report one purchase to GA4 at most once. Never throws. */
 export async function recordGa4Purchase(input: Ga4PurchaseInput, store: Ga4Store = mongoGa4Store): Promise<RecordOutcome> {
   try {
-    const value = Math.round(Number(input.amountMinor || 0)) / 100;
-    const row: LedgerRow & { source: string; paidAt?: Date | null } = {
-      transactionId: String(input.transactionId || "").slice(0, 100),
-      status: "pending",
-      value,
-      currency: String(input.currency || "aed").toUpperCase(),
-      itemName: input.itemName,
-      gaClientId: isGaClientId(input.gaClientId) ? String(input.gaClientId) : null,
-      gaSessionId: isGaSessionId(input.gaSessionId) ? String(input.gaSessionId) : null,
-      fallbackClientId: hashedClientId(String(input.clientKey || input.transactionId || "unknown")),
-      source: input.source || "webhook",
-      paidAt: input.paidAt || null,
-    };
+    const row = buildRow(input);
     if (!row.transactionId) return "invalid";
 
     await store.ensure(row);
@@ -129,7 +132,25 @@ export async function recordGa4Purchase(input: Ga4PurchaseInput, store: Ga4Store
 
     return await sendClaimed(claimed, store);
   } catch (e) {
-    console.error("[ga4] recordGa4Purchase error (payment unaffected):", (e as Error)?.message);
+    console.error("[ga4] recordGa4Purchase error (payment unaffected):", (e as Error).message);
+    return "error";
+  }
+}
+
+/**
+ * Historical audit: record a purchase that never reached GA4 and send it dated to when it
+ * was paid — only while GA4 still accepts that date (72 h). Older ones return "too-old"
+ * and are left unsent, so GA4 never gets old revenue on today's date. Never throws.
+ */
+export async function backfillGa4Purchase(input: Ga4PurchaseInput & { paidAt: Date }, store: Ga4Store = mongoGa4Store): Promise<RecordOutcome | "too-old"> {
+  try {
+    if (!withinBackdateWindow({ paidAt: input.paidAt })) return "too-old";
+    const row = buildRow({ ...input, source: "backfill", gaSessionId: null });
+    if (!row.transactionId) return "invalid";
+    await store.ensure(row);
+    return await retryGa4Purchase(row.transactionId, store);
+  } catch (e) {
+    console.error("[ga4] backfillGa4Purchase error:", (e as Error)?.message);
     return "error";
   }
 }

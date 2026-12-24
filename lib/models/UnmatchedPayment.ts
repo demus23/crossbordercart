@@ -1,7 +1,8 @@
 // lib/models/UnmatchedPayment.ts — successful Stripe payments that carry no CBC reference
 // (no invoice number, quote or Buy For Me order). Typically a Payment Link made in the
-// Stripe dashboard. They are NEVER assigned automatically: an admin reviews each one in
-// /admin/reconciliation and either links it to a CBC record or marks it as not CBC revenue.
+// Stripe dashboard. Linked automatically only when certain (payer email + exact amount on
+// that customer's only unpaid record, see autoMatchUnmatchedPayment); otherwise an admin
+// reviews it in /admin/reconciliation and links it or marks it as not CBC revenue.
 //
 // Customer contact details from Stripe are kept here (CBC's own database, admin-only) so
 // the admin can recognise who paid. They are never sent to GA4.

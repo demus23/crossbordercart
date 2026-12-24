@@ -14,7 +14,7 @@ import { sendShipmentNotification } from "@/lib/notifications/sendShipmentNotifi
 import { markQuotePaid } from "@/lib/quotePayments";
 import { markBuyForMePaid } from "@/lib/buyForMe";
 import { recordGa4Purchase, Ga4PurchaseInput } from "@/lib/ga4Purchases";
-import { logUnmatchedPayment, markUnmatchedRefund, referenceForPaymentIntent } from "@/lib/paymentReconciliation";
+import { autoMatchUnmatchedPayment, logUnmatchedPayment, markUnmatchedRefund, referenceForPaymentIntent } from "@/lib/paymentReconciliation";
 
 export const config = {
   api: { bodyParser: false },
@@ -239,8 +239,8 @@ export default async function handler(
         console.log("🔥 CHECKOUT METADATA:", cs.metadata);
 
         if (!invoiceNo) {
-          // No CBC reference (e.g. a Payment Link made in the Stripe dashboard). Log it for the
-          // admin to reconcile — never assigned automatically — and still count it in GA4,
+          // No CBC reference (e.g. a Payment Link made in the Stripe dashboard). Log it; it is
+          // linked automatically only when certain, otherwise an admin decides. Still count it in GA4,
           // keyed on the PaymentIntent so payment_intent.succeeded can't double it.
           console.warn("Checkout session without invoiceNo:", cs.id);
           if (cs.mode === "payment" && cs.payment_status === "paid" && (cs.amount_total || 0) > 0) {
@@ -267,6 +267,8 @@ export default async function handler(
               customerPhone: cs.customer_details?.phone || null,
               metadata: cs.metadata,
             });
+            // Certain match (payer email + exact amount, one unpaid record)? Mark it paid now.
+            await autoMatchUnmatchedPayment(piId || `cs:${cs.id}`);
             queueGa4Purchase({
               transactionId: `stripe-${piId || cs.id}`,
               amountMinor: cs.amount_total,
@@ -351,7 +353,7 @@ export default async function handler(
         }
 
         if (!invoiceNo) {
-          // No CBC reference: log for admin reconciliation (never assigned automatically),
+          // No CBC reference: log it (auto-linked only when certain, else an admin decides),
           // still count the revenue in GA4 (same key as the checkout branch).
           console.warn("payment_intent.succeeded without invoiceNo:", pi.id);
           await logUnmatchedPayment({
@@ -367,6 +369,8 @@ export default async function handler(
             customerEmail: pi.receipt_email || null,
             metadata: pi.metadata,
           });
+          // Certain match (payer email + exact amount, one unpaid record)? Mark it paid now.
+          await autoMatchUnmatchedPayment(pi.id);
           queueGa4Purchase({
             transactionId: `stripe-${pi.id}`,
             amountMinor: pi.amount_received ?? pi.amount,

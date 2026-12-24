@@ -422,6 +422,11 @@ const timeline = [
   // ── Manual payment recording ──
   const [payMethod, setPayMethod] = useState("bank_transfer");
   const [acqInput, setAcqInput] = useState(emptyAcquisitionInput);
+  const [linkSent, setLinkSent] = useState<null | {
+    url: string; invoiceNo: string; whatsappUrl: string | null;
+    emailSent: boolean; emailTo: string | null; emailError: string | null; whatsappAutoSent: boolean; whatsappPhone: string | null;
+  }>(null);
+  const [creatingLink, setCreatingLink] = useState(false);
   const [payRef, setPayRef] = useState("");
 
   useEffect(() => {
@@ -576,9 +581,11 @@ const timeline = [
               <button
   type="button"
   className="btn btn-sm btn-outline-primary"
+  disabled={creatingLink}
   onClick={async () => {
     if (!shipment?._id) return;
-
+    setCreatingLink(true);
+    try {
     const res = await fetch("/api/admin/charges/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -600,15 +607,58 @@ const timeline = [
     }
 
     const payUrl = data.data?.payUrl || data.checkoutUrl;
-    if (payUrl) {
-      window.open(payUrl, "_blank");
-    } else {
+    if (!payUrl) {
       alert("Payment link created, but no URL returned.");
+      return;
+    }
+    setLinkSent({
+      url: payUrl,
+      invoiceNo: data.invoiceNo,
+      whatsappUrl: data.whatsappUrl || null,
+      emailSent: !!data.notified?.emailSent,
+      emailTo: data.notified?.emailTo || null,
+      emailError: data.notified?.emailError || null,
+      whatsappAutoSent: !!data.notified?.whatsappAutoSent,
+      whatsappPhone: data.notified?.whatsappPhone || null,
+    });
+    } finally {
+      setCreatingLink(false);
     }
   }}
 >
-  Create payment link
+  {creatingLink ? "Creating…" : "Create payment link"}
 </button>
+            )}
+
+            {!isPaid && linkSent && (
+              <div className="alert alert-success py-2 px-3 mt-2 mb-2 small">
+                <div className="fw-semibold mb-1">Payment link created · {linkSent.invoiceNo}</div>
+                <div>
+                  {linkSent.emailSent ? `✓ Emailed to ${linkSent.emailTo}` : `✗ Not emailed${linkSent.emailError ? ` (${linkSent.emailError})` : ""}`}
+                  {" · "}
+                  {linkSent.whatsappAutoSent ? `✓ WhatsApp sent to +${linkSent.whatsappPhone}` : linkSent.whatsappPhone ? `WhatsApp: tap below to send to +${linkSent.whatsappPhone}` : "WhatsApp: no phone on file — tap below and pick the chat"}
+                </div>
+                <div className="d-flex flex-wrap gap-2 mt-2">
+                  {!linkSent.whatsappAutoSent && linkSent.whatsappUrl && (
+                    <a className="btn btn-sm btn-success" href={linkSent.whatsappUrl} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(linkSent.url);
+                        alert("Link copied");
+                      } catch {
+                        prompt("Copy the payment link:", linkSent.url);
+                      }
+                    }}
+                  >
+                    Copy link
+                  </button>
+                  <a className="btn btn-sm btn-outline-secondary" href={linkSent.url} target="_blank" rel="noreferrer">Open</a>
+                </div>
+              </div>
             )}
 
             {!isPaid && (

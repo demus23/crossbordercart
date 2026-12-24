@@ -246,13 +246,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const finalCustomerEmail = firstPackage?.userEmail || quote?.email || body.customerEmail || null;
     const finalSuiteId = firstPackage?.suiteId || quote?.suiteId || null;
 
-    // Weight: from packages when linked (as before), otherwise from the form/quote.
+    // Weight: from packages when they have one recorded (as before). If none of the selected
+    // packages has a weight yet, use the weight entered in the form — the price shown to the
+    // admin was calculated on it — and save it on the package so the records match.
+    let backfillPackageWeight: number | null = null;
     if (linkedPackages.length) {
       const packageWeight = linkedPackages.reduce((t: number, pkg: any) => t + Number(pkg.weightKg || 0), 0);
-      if (packageWeight <= 0) {
-        return res.status(400).json({ ok: false, error: "Selected packages must have a valid weight before creating a shipment." });
+      if (packageWeight > 0) {
+        weight = Number(packageWeight.toFixed(2));
+      } else if (Number(weight) > 0) {
+        if (linkedPackages.length === 1) backfillPackageWeight = Number(Number(weight).toFixed(2));
+      } else {
+        return res.status(400).json({
+          ok: false,
+          error: "The selected package has no weight. Enter the weight in the form, or add it in Admin → Packages.",
+        });
       }
-      weight = Number(packageWeight.toFixed(2));
     }
 
     /* ── Pricing ── */
@@ -417,6 +426,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             shipmentTracking: shipment.trackingNumber,
             shipmentCarrier: shipment.carrier || null,
             status: "Shipped",
+            ...(backfillPackageWeight ? { weightKg: backfillPackageWeight } : {}),
             lastNote: "Shipment created",
             lastLocation: shipment.from?.city || "Dubai",
             shippedAt: new Date(),
