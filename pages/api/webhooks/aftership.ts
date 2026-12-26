@@ -10,6 +10,7 @@ import {
   sendShipmentNotification,
   shipmentStatusToEvent,
 } from "@/lib/notifications/sendShipmentNotification";
+import { emailShipmentStatus } from "@/lib/notifications/shipmentStatusEmail";
 
 export const config = {
   api: {
@@ -516,6 +517,8 @@ export default async function handler(
         );
       }
     }
+    // Email the customer too (once per status; never blocks saving the tracking).
+    await emailShipmentStatus(shipment._id, String(shipment.status));
   }
 
   console.log(

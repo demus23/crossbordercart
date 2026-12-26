@@ -126,8 +126,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const cs = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: email,
-      success_url: `${appBase}/account/invoices?paid=${encodeURIComponent(invoiceNo)}`,
-      cancel_url: `${appBase}/admin/packages?cancel=${encodeURIComponent(invoiceNo)}`,
+      success_url: `${appBase}/pay/return?paid=1&inv=${encodeURIComponent(invoiceNo)}`,
+      cancel_url: `${appBase}/pay/return?canceled=1&inv=${encodeURIComponent(invoiceNo)}`,
       metadata: { invoiceNo, packageId: id, ...acqMeta },
       line_items: [
         {

@@ -43,8 +43,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const sessionObj = await stripe.checkout.sessions.create({
     mode: "payment",
     customer_email: email || undefined, // or use a Stripe customer id if you have one
-    success_url: `${APP_ORIGIN}/account/invoices?paid=${encodeURIComponent(invoiceNo)}`,
-    cancel_url: `${APP_ORIGIN}/account/invoices?cancel=${encodeURIComponent(invoiceNo)}`,
+    success_url: `${APP_ORIGIN}/pay/return?paid=1&inv=${encodeURIComponent(invoiceNo)}`,
+    cancel_url: `${APP_ORIGIN}/pay/return?canceled=1&inv=${encodeURIComponent(invoiceNo)}`,
     allow_promotion_codes: false,
     // Reference on BOTH the session and the PaymentIntent, so every Stripe event for this
     // payment is recognised as CBC invoice revenue (never "unmatched", never counted twice).

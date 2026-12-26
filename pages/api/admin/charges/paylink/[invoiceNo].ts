@@ -120,8 +120,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         },
       },
     ],
-    success_url: `${appBase}/admin/charges?paid=1&inv=${encodeURIComponent(inv.invoiceNo)}`,
-    cancel_url: `${appBase}/admin/charges?canceled=1&inv=${encodeURIComponent(inv.invoiceNo)}`,
+    success_url: `${appBase}/pay/return?paid=1&inv=${encodeURIComponent(inv.invoiceNo)}`,
+    cancel_url: `${appBase}/pay/return?canceled=1&inv=${encodeURIComponent(inv.invoiceNo)}`,
   };
 
   const cs = await stripe.checkout.sessions.create(params);

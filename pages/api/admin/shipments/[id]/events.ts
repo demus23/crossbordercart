@@ -6,6 +6,9 @@ import dbConnect from "@/lib/dbConnect";
 import { Shipment, ShipmentStatus } from "@/lib/models/Shipment";
 import PackageModel from "@/lib/models/Package";
 import { errorMessage } from "@/utils/errors";
+import { requireAdmin } from "@/lib/requireAdmin";
+import { emailShipmentStatus } from "@/lib/notifications/shipmentStatusEmail";
+import { sendShipmentNotification, shipmentStatusToEvent } from "@/lib/notifications/sendShipmentNotification";
 
 function buildShipmentOrQuery(idOrTracking: string) {
   const or: any[] = [];
@@ -65,6 +68,10 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  // Admin only — this changes shipment status (it previously had no login check).
+  const session = await requireAdmin(req, res);
+  if (!session) return;
+
   try {
     await dbConnect();
   } catch (error) {
@@ -136,6 +143,7 @@ export default async function handler(
       }
 
       const now = new Date();
+      const previousStatus = shipment.status;
 
       const event = {
         status: normalizedStatus,
@@ -215,10 +223,29 @@ export default async function handler(
         );
       }
 
+      // Tell the customer (email + app), once per status.
+      let emailed: { sent: boolean; to?: string; reason?: string } = { sent: false, reason: "status unchanged" };
+      if (previousStatus !== normalizedStatus) {
+        emailed = await emailShipmentStatus(shipment._id, normalizedStatus, {
+          location: event.location || null,
+          // The admin page's automatic "Shipment status changed to …" text isn't worth emailing.
+          note: event.description && !/^Shipment status changed to/i.test(event.description) ? event.description : null,
+        });
+        const pushEvent = shipmentStatusToEvent(normalizedStatus);
+        if (pushEvent) {
+          try {
+            await sendShipmentNotification(pushEvent, { userId: (shipment as any).userId, context: { trackingNumber: shipment.trackingNumber } });
+          } catch (e) {
+            console.warn("[events] app notification failed", e);
+          }
+        }
+      }
+
       return res.status(201).json({
         ok: true,
         event,
         shipment,
+        emailed,
       });
     } catch (error: unknown) {
       console.error("Error adding shipment event:", error);

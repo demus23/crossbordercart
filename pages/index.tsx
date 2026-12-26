@@ -17,6 +17,8 @@ import FloatingChatButton from "@/components/FloatingChatButton";
 import AIChatbotModal from "@/components/AIChatbotModal";
 import LandedCostCalculator from "@/components/LandedCostCalculator";
 import TrustpilotWidget from "@/components/TrustpilotWidget";
+import RecentBookings from "@/components/RecentBookings";
+import { MIN_FOR_HOMEPAGE, recentBookings } from "@/lib/recentBookings";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://crossbordercart.com";
 
@@ -459,6 +461,9 @@ export default function HomePage() {
       <div id="calculator">
         <LandedCostCalculator />
       </div>
+
+      {/* ═══ 3b. RECENTLY BOOKED WITH CBC (real, anonymised bookings) ═══ */}
+      {recentBookings().length >= MIN_FOR_HOMEPAGE && <RecentBookings bookings={recentBookings({ limit: 10 })} background={C.ivory} />}
 
       {/* ═══ 4. HOW CBC WORKS (address + steps + consolidation) ═══ */}
       <section style={{ padding: "80px clamp(16px, 4vw, 40px) 64px", background: "#fff" }}>

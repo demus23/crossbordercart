@@ -7,6 +7,8 @@ import PackageModel from "@/lib/models/Package";
 import { courierSlug } from "@/lib/rateLookup";
 import { Shipment } from "@/lib/models/Shipment";
 import FxRate from "@/lib/models/FxRate";
+import { registerAfterShipTracking } from "@/lib/aftership";
+import { emailShipmentStatus } from "@/lib/notifications/shipmentStatusEmail";
 
 type Sessionish = { user?: { id?: string; role?: string | null } } | null;
 
@@ -184,7 +186,24 @@ if (!existing) {
       );
     }
 
-    return res.json({ ok: true, shipment: sh });
+    // Courier tracking saved → ask AfterShip to follow it, so status updates itself.
+    let aftership: { registered: boolean; already?: boolean; error?: string } | null = null;
+    if (trackingChanged) {
+      aftership = await registerAfterShipTracking({
+        trackingNumber: String((sh as any).trackingNumber || ""),
+        slug: (sh as any).carrierSlug || null,
+        shipmentId: String((sh as any)._id),
+        title: `CBC shipment ${(sh as any).trackingNumber}`,
+      });
+    }
+
+    // Status changed here → tell the customer (once per status).
+    let emailed = null;
+    if (body.status && body.status !== existing.status) {
+      emailed = await emailShipmentStatus((sh as any)._id, String(body.status));
+    }
+
+    return res.json({ ok: true, shipment: sh, aftership, emailed });
   }
 
   return res.status(405).json({ ok: false, error: "Method not allowed" });

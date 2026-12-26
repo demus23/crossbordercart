@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useState } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import RecentBookings from "@/components/RecentBookings";
+import { recentBookings } from "@/lib/recentBookings";
 import { countryCode, getAllCountrySlugs, getCountryBySlug, CountryShippingInfo } from "../../lib/africaShippingData";
 
 interface Props {
@@ -166,6 +168,16 @@ const CountryPage: NextPage<Props> = ({ country, code }) => {
               ))}
             </div>
           </section>
+
+          {/* RECENT REAL BOOKINGS TO THIS COUNTRY */}
+          {code && recentBookings({ code }).length > 0 && (
+            <RecentBookings
+              bookings={recentBookings({ code, limit: 6 })}
+              title={`Recently booked to ${country.name}`}
+              subtitle={`Real CBC shipments from the UAE to ${country.name}, and what customers paid.`}
+              background="transparent"
+            />
+          )}
 
           {/* FINAL CTA */}
           <section style={{ ...section, textAlign: "center", paddingTop: 52 }}>

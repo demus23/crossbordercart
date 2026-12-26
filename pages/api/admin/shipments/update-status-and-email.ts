@@ -6,6 +6,7 @@ import dbConnect from "@/lib/dbConnect";
 import mongoose from "mongoose";
 import { Shipment } from "@/lib/models/Shipment";
 import { sendMail } from "@/lib/email/nodemailer";
+import { EMAILED_STATUSES, emailShipmentStatus } from "@/lib/notifications/shipmentStatusEmail";
 import { errorMessage } from "@/utils/errors";
 import { sendShipmentNotification, shipmentStatusToEvent } from "@/lib/notifications/sendShipmentNotification";
 
@@ -62,6 +63,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           context: { trackingNumber: sh.trackingNumber },
         });
       }
+    }
+
+    // Customer-facing statuses: the same branded email as the status buttons. Sent even if
+    // one already went out for this status, because the admin pressed "email client".
+    if (EMAILED_STATUSES.includes(String(status))) {
+      const r = await emailShipmentStatus(sh._id, String(status), { toEmail: toEmail || null, force: true });
+      return res.status(200).json(r.sent ? { ok: true, emailedTo: r.to } : { ok: true, warning: `Status updated but no email sent (${r.reason})` });
     }
 
     // ✅ Decide recipient

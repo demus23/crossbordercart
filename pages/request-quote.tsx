@@ -79,7 +79,9 @@ export default function RequestQuotePage() {
     if (!router.isReady) return;
     const c = String(router.query.country || "").toUpperCase();
     if (/^[A-Z]{2}$/.test(c)) setCountry(c);
-  }, [router.isReady, router.query.country]);
+    const w = Number(router.query.weight);
+    if (Number.isFinite(w) && w > 0 && w <= 500) setWeight((cur) => cur || String(w));
+  }, [router.isReady, router.query.country, router.query.weight]);
 
   // Automatic rate or manual quote?
   useEffect(() => {

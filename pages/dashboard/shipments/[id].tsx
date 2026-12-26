@@ -279,9 +279,12 @@ const timeline = [
     // Update the page immediately
     setShipment(data.shipment);
 
-    alert(
-      `Shipment status updated to ${formatShipmentStatus(newStatus)} ✅`
-    );
+    const mail = data.emailed?.sent
+      ? `\nCustomer emailed: ${data.emailed.to}`
+      : data.emailed?.reason && data.emailed.reason !== "status not emailed"
+      ? `\nNo email sent (${data.emailed.reason})`
+      : "";
+    alert(`Shipment status updated to ${formatShipmentStatus(newStatus)} ✅${mail}`);
   } catch (err: any) {
     console.error("Status update error:", err);
 
@@ -452,7 +455,16 @@ const timeline = [
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || "Failed to save tracking");
       setShipment((prev: any) => ({ ...prev, ...json.shipment, userId: prev?.userId, packageIds: prev?.packageIds }));
-      setTrkMsg("Tracking saved ✓");
+      const as = json.aftership;
+      setTrkMsg(
+        as?.registered
+          ? "Tracking saved ✓ — AfterShip will now update the status automatically."
+          : as?.error === "AFTERSHIP_API_KEY not set"
+          ? "Tracking saved ✓ (automatic updates are off: AFTERSHIP_API_KEY isn't set — update status by hand)"
+          : as?.error
+          ? `Tracking saved ✓ but AfterShip didn't accept it (${as.error}) — update status by hand`
+          : "Tracking saved ✓"
+      );
     } catch (e: any) {
       setTrkMsg(e?.message || "Failed to save tracking");
     } finally {
@@ -686,7 +698,7 @@ const timeline = [
 
             {isPaid && (
               <small className="text-muted d-block">
-                {shipment?.paymentMethod ? `Via ${PAY_LABEL[shipment.paymentMethod] || shipment.paymentMethod}` : "Paid"}
+                {shipment?.paymentMethod ? `Via ${shipment.paymentMethod === "online" ? "card (Stripe)" : PAY_LABEL[shipment.paymentMethod] || shipment.paymentMethod}` : "Paid"}
                 {shipment?.manualPaymentRef ? ` · Ref ${shipment.manualPaymentRef}` : ""}
                 {shipment?.paidAt ? ` · ${new Date(shipment.paidAt).toLocaleString()}` : ""}
               </small>
