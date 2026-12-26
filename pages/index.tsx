@@ -231,6 +231,18 @@ function AddressCard() {
 
 /* ═══ Three core services ═══ */
 type Service = { icon: string; title: string; lines: string[]; cta: string; href: string };
+/* Homepage FAQ — also published as FAQPage structured data, so keep text identical. */
+const HOME_FAQS: { q: string; a: string }[] = [
+  { q: "Is it really free to create an account?", a: "Yes. Opening a CBC account and receiving your UAE address is free. International shipping, handling, storage and optional services such as consolidation may have separate charges where applicable. All CBC charges are confirmed before you pay." },
+  { q: "Which countries can I ship to?", a: "We ship from the UAE to destinations worldwide. Popular routes such as Ethiopia, Kenya, Nigeria, Uganda and Ghana have instant rates. For other countries, we compare available couriers and send you a custom quote before you pay." },
+  { q: "Can I send a parcel without shopping online?", a: "Yes. If you're in the UAE and need to send something abroad, request a quote with the destination and package details. We'll check available courier options and come back to you with a price before anything is booked." },
+  { q: "What can I ship?", a: "Clothing, shoes, toys and most home items ship without issue. Phones, laptops, cosmetics and anything with batteries can face airline, carrier, customs or destination-country restrictions, so check before you buy. See our prohibited items page, or ask us on WhatsApp about a specific item." },
+  { q: "Can I see photos of my packages?", a: "Yes. We photograph every parcel that arrives at our warehouse so you can check contents and condition before you choose to ship." },
+  { q: "Can I combine multiple orders?", a: "Yes. Eligible packages can be consolidated into one shipment before international shipping. Final shipping cost depends on the combined package's weight, dimensions, destination and available carrier options." },
+  { q: "Who pays customs duty?", a: "Import duty and taxes are set by the destination country. Use the calculator above for an estimate; the final amount is decided by customs. Ask us if you're unsure how duty works for your route." },
+  { q: "How long does shipping take?", a: "Delivery time depends on your destination and the shipping option you choose. Use the calculator above for an estimate for your specific route, or ask us on WhatsApp." },
+];
+
 const SERVICES: Service[] = [
   { icon: "🛍️", title: "Shop & Ship", lines: ["Shop from UAE stores", "Get your free UAE address", "Consolidate eligible purchases"], cta: "Get Free Address", href: "/signup" },
   { icon: "📦", title: "International Shipping", lines: ["Need to send something abroad?", "We check available courier options", "Get a personalised quote"], cta: "Request a Quote", href: "/request-quote" },
@@ -369,6 +381,45 @@ export default function HomePage() {
   <meta
     name="twitter:image"
     content={`${SITE_URL}/og-cross-border-cart.png`}
+  />
+
+  {/* Structured data: who CBC is, the site, and the FAQ (for Google and AI search) */}
+  <script
+    type="application/ld+json"
+    dangerouslySetInnerHTML={{
+      __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": `${SITE_URL}/#organization`,
+            name: "Cross Border Cart",
+            alternateName: "CBC",
+            url: `${SITE_URL}/`,
+            image: `${SITE_URL}/og-cross-border-cart.png`,
+            description:
+              "UAE package forwarding and international shipping from Dubai: a free UAE shopping address, package consolidation, Buy For Me purchasing and shipping to destinations worldwide, with specialist routes to Africa.",
+            address: { "@type": "PostalAddress", addressLocality: "Dubai", addressCountry: "AE" },
+            areaServed: "Worldwide",
+            contactPoint: [
+              { "@type": "ContactPoint", contactType: "customer service", telephone: "+971525350353", email: "support@crossbordercart.com", availableLanguage: ["English"] },
+            ],
+          },
+          {
+            "@type": "WebSite",
+            "@id": `${SITE_URL}/#website`,
+            url: `${SITE_URL}/`,
+            name: "Cross Border Cart",
+            publisher: { "@id": `${SITE_URL}/#organization` },
+          },
+          {
+            "@type": "FAQPage",
+            "@id": `${SITE_URL}/#faq`,
+            mainEntity: HOME_FAQS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+          },
+        ],
+      }),
+    }}
   />
 
 </Head>
@@ -607,14 +658,9 @@ export default function HomePage() {
             <p style={{ fontSize: 14, color: C.muted }}>Everything you need to know before you start shipping.</p>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <FAQItem defaultOpen q="Is it really free to create an account?" a="Yes. Opening a CBC account and receiving your UAE address is free. International shipping, handling, storage and optional services such as consolidation may have separate charges where applicable. All CBC charges are confirmed before you pay." />
-            <FAQItem q="Which countries can I ship to?" a="We ship from the UAE to destinations worldwide. Popular routes such as Ethiopia, Kenya, Nigeria, Uganda and Ghana have instant rates. For other countries, we compare available couriers and send you a custom quote before you pay." />
-            <FAQItem q="Can I send a parcel without shopping online?" a="Yes. If you're in the UAE and need to send something abroad, request a quote with the destination and package details. We'll check available courier options and come back to you with a price before anything is booked." />
-            <FAQItem q="What can I ship?" a="Clothing, shoes, toys and most home items ship without issue. Phones, laptops, cosmetics and anything with batteries can face airline, carrier, customs or destination-country restrictions, so check before you buy. See our prohibited items page, or ask us on WhatsApp about a specific item." />
-            <FAQItem q="Can I see photos of my packages?" a="Yes. We photograph every parcel that arrives at our warehouse so you can check contents and condition before you choose to ship." />
-            <FAQItem q="Can I combine multiple orders?" a="Yes. Eligible packages can be consolidated into one shipment before international shipping. Final shipping cost depends on the combined package's weight, dimensions, destination and available carrier options." />
-            <FAQItem q="Who pays customs duty?" a="Import duty and taxes are set by the destination country. Use the calculator above for an estimate; the final amount is decided by customs. Ask us if you're unsure how duty works for your route." />
-            <FAQItem q="How long does shipping take?" a="Delivery time depends on your destination and the shipping option you choose. Use the calculator above for an estimate for your specific route, or ask us on WhatsApp." />
+            {HOME_FAQS.map((f, i) => (
+              <FAQItem key={f.q} defaultOpen={i === 0} q={f.q} a={f.a} />
+            ))}
           </div>
         </div>
       </section>
